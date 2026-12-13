@@ -1,0 +1,143 @@
+# Pomocnik AI: mały robot, który sam zbiera surowce i znosi je do skrzynki.
+# Odblokowuje się w ulepszeniach (od wyspy 2). Kolejne poziomy przyspieszają zbieranie.
+extends Node3D
+
+const Vox = preload("res://scripts/voxel.gd")
+const SPEED := 2.4
+const CARRY_MAX := 3
+
+var main: Node
+var state := "idle"          # idle, to_res, gather, to_chest, wait
+var target: Node3D = null
+var carry := {}              # surowiec -> ilość niesiona do skrzynki
+var _cd := 0.0
+var _t := 0.0
+var _wait := 0.0
+var _body: Node3D
+var _arm: Node3D
+var _carry_cube: MeshInstance3D
+
+
+func _ready() -> void:
+	_body = Node3D.new()
+	add_child(_body)
+	var shell := Color(0.78, 0.84, 0.90)
+	var dark := Color(0.25, 0.28, 0.33)
+	var glow := Color(0.35, 0.95, 1.0)
+	_body.add_child(Vox.cube(dark, Vector3(-0.16, 0.12, 0), Vector3(0.18, 0.24, 0.42)))     # gąsienice
+	_body.add_child(Vox.cube(dark, Vector3(0.16, 0.12, 0), Vector3(0.18, 0.24, 0.42)))
+	_body.add_child(Vox.cube(shell, Vector3(0, 0.52, 0), Vector3(0.56, 0.52, 0.44)))        # tułów
+	_body.add_child(Vox.cube(Color(0.95, 0.65, 0.2), Vector3(0, 0.55, 0.23), Vector3(0.2, 0.2, 0.02)))   # panel
+	_body.add_child(Vox.cube(shell, Vector3(0, 1.02, 0), Vector3(0.46, 0.38, 0.40)))        # głowa
+	_body.add_child(Vox.cube(Color(0.08, 0.1, 0.14), Vector3(0, 1.03, 0.205), Vector3(0.36, 0.16, 0.02)))  # wizjer
+	for ex in [-0.09, 0.09]:
+		var eye := Vox.cube(glow, Vector3(ex, 1.03, 0.215), Vector3(0.07, 0.07, 0.02))
+		eye.material_override = Vox.flat_mat(glow)
+		_body.add_child(eye)
+	_body.add_child(Vox.cube(dark, Vector3(0, 1.3, 0), Vector3(0.04, 0.2, 0.04)))           # antena
+	_body.add_child(Vox.cube(Color(1.0, 0.3, 0.3), Vector3(0, 1.43, 0), Vector3(0.09, 0.09, 0.09)))
+	_arm = Node3D.new()
+	_arm.position = Vector3(0.33, 0.7, 0)
+	_arm.add_child(Vox.cube(shell, Vector3(0, -0.15, 0.05), Vector3(0.1, 0.32, 0.1)))
+	_arm.add_child(Vox.cube(dark, Vector3(0, -0.33, 0.12), Vector3(0.12, 0.08, 0.16)))
+	_body.add_child(_arm)
+	_carry_cube = Vox.cube(Color.WHITE, Vector3(0, 1.65, 0), Vector3(0.28, 0.28, 0.28))
+	_carry_cube.visible = false
+	_body.add_child(_carry_cube)
+	var tag := Label3D.new()
+	tag.text = "Pomocnik"
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.font_size = 34
+	tag.pixel_size = 0.01
+	tag.outline_size = 10
+	tag.position = Vector3(0, 1.95, 0)
+	add_child(tag)
+
+
+func _carried() -> int:
+	var n := 0
+	for k in carry:
+		n += int(carry[k])
+	return n
+
+
+func _process(delta: float) -> void:
+	if main == null or main.in_title or main._traveling:
+		return
+	_t += delta
+	_body.position.y = absf(sin(_t * 6.0)) * 0.04 if state in ["to_res", "to_chest"] else 0.0
+	_arm.rotation.x = lerpf(_arm.rotation.x, 0.0, 0.2)
+	match state:
+		"idle":
+			if main.chest_free_space() <= 0:
+				state = "wait"
+				_wait = 3.0
+				return
+			target = main.helper_pick_resource(global_position)
+			if target:
+				state = "to_res"
+			else:
+				state = "wait"
+				_wait = 2.0
+		"wait":
+			_wait -= delta
+			if _wait <= 0.0:
+				state = "to_chest" if _carried() > 0 else "idle"
+		"to_res":
+			if not is_instance_valid(target) or not target.is_available():
+				state = "to_chest" if _carried() > 0 else "idle"
+				return
+			if _walk_to(target.position, target.radius + 0.75, delta):
+				state = "gather"
+				_cd = main.stat("pomocnik") * target.slow
+		"gather":
+			if not is_instance_valid(target) or not target.is_available():
+				state = "to_chest" if _carried() > 0 else "idle"
+				return
+			_face(target.position)
+			var interval: float = main.stat("pomocnik") * target.slow
+			_cd -= delta
+			var p := clampf(1.0 - _cd / interval, 0.0, 1.0)
+			_arm.rotation.x = -1.6 * smoothstep(0.2, 0.9, p) if p < 0.9 else lerpf(-1.6, 0.2, (p - 0.9) / 0.1)
+			if _cd <= 0.0:
+				_cd = interval
+				var got: String = target.hit()
+				if got != "":
+					var amount: int = mini(target.yield_amount, CARRY_MAX - _carried())
+					carry[got] = int(carry.get(got, 0)) + maxi(amount, 1)
+					main.helper_hit_fx(target, got, global_position)
+					_update_carry_cube(got)
+				if _carried() >= CARRY_MAX or not target.is_available():
+					state = "to_chest"
+		"to_chest":
+			if _walk_to(main.chest_pos, 1.2, delta):
+				main.chest_add(carry)
+				carry = {}
+				_carry_cube.visible = false
+				state = "idle"
+
+
+func _update_carry_cube(item: String) -> void:
+	_carry_cube.visible = true
+	_carry_cube.material_override = Vox.mat(main.ITEM_COLORS[item])
+	_carry_cube.scale = Vector3.ONE * (0.8 + 0.15 * _carried())
+
+
+func _face(p: Vector3) -> void:
+	var d := p - global_position
+	if Vector2(d.x, d.z).length() > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), 0.2)
+
+
+# Idzie w stronę celu, omija przeszkody; zwraca true po dotarciu.
+func _walk_to(goal: Vector3, stop: float, delta: float) -> bool:
+	var to := Vector2(goal.x - position.x, goal.z - position.z)
+	if to.length() <= stop:
+		return true
+	var step := to.normalized() * SPEED * delta
+	var np := Vector2(position.x + step.x, position.z + step.y)
+	np = main.push_out_point(np, 0.3, target)
+	if main.is_land(Vector3(np.x, 0, np.y)):
+		position = Vector3(np.x, 0, np.y)
+	_face(Vector3(goal.x, 0, goal.z))
+	return false

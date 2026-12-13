@@ -9,6 +9,49 @@ const Player = preload("res://scripts/player.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Islands = preload("res://scripts/islands.gd")
+const Helper = preload("res://scripts/helper.gd")
+const CHEST_CAP := 30              # pojemność skrzynki pomocnika
+
+const MAX_FLAGS := {"plecak": "bag_max", "narzedzia": "tools_max", "buty": "boots_max", "pletwy": "fins_max", "pomocnik": "helper_max"}
+
+# Osiągnięcia: każde liczy jedną statystykę do wartości "goal".
+const ACHIEVEMENTS := [
+	# wyspa 1: niewiele i dopiero za konkretne kroki, żeby na starcie nie było lawiny powiadomień
+	{"id": "shack", "name": "Dach nad głową", "desc": "Ukończ szałas.", "stat": "shack", "goal": 1},
+	{"id": "big_oak", "name": "Pogromca dębów", "desc": "Zetnij wielki dąb do pieńka.", "stat": "big_tree_down", "goal": 1},
+	{"id": "big_rock", "name": "Kruszyciel głazów", "desc": "Rozbij wielki głaz.", "stat": "big_rock_down", "goal": 1},
+	{"id": "diver", "name": "Pływak", "desc": "Zbierz 15 liści z wodorostów w morzu.", "stat": "got_kelp", "goal": 15},
+	{"id": "captain", "name": "Kapitan", "desc": "Napraw łódź.", "stat": "boat", "goal": 1},
+	# zbieranie (duże liczby, wpadają z czasem)
+	{"id": "lumberjack", "name": "Drwal", "desc": "Zbierz 150 drewna.", "stat": "got_drewno", "goal": 150},
+	{"id": "lumberjack2", "name": "Mistrz drwali", "desc": "Zbierz 500 drewna.", "stat": "got_drewno", "goal": 500},
+	{"id": "stonemason", "name": "Kamieniarz", "desc": "Zbierz 100 kamienia.", "stat": "got_kamien", "goal": 100},
+	{"id": "stonemason2", "name": "Władca skał", "desc": "Zbierz 400 kamienia.", "stat": "got_kamien", "goal": 400},
+	{"id": "leaves", "name": "Zielone ręce", "desc": "Zbierz 100 liści.", "stat": "got_liscie", "goal": 100},
+	{"id": "potter", "name": "Garncarz", "desc": "Wykop 60 gliny.", "stat": "got_glina", "goal": 60},
+	{"id": "weaver", "name": "Tkacz", "desc": "Zbierz 60 lnu.", "stat": "got_len", "goal": 60},
+	{"id": "big_oak2", "name": "Leśny olbrzym", "desc": "Zetnij 10 wielkich dębów.", "stat": "big_tree_down", "goal": 10},
+	{"id": "big_rock2", "name": "Gruchotnik", "desc": "Rozbij 10 wielkich głazów.", "stat": "big_rock_down", "goal": 10},
+	# wyspa 2
+	{"id": "explorer", "name": "Odkrywca", "desc": "Dopłyń do Zielonej Doliny.", "stat": "visit2", "goal": 1},
+	{"id": "workbench", "name": "Własny warsztat", "desc": "Zbuduj warsztat stolarski.", "stat": "workbench", "goal": 1},
+	{"id": "planks", "name": "Stolarz amator", "desc": "Zrób 50 desek.", "stat": "planks", "goal": 50},
+	{"id": "planks2", "name": "Tartak", "desc": "Zrób 200 desek.", "stat": "planks", "goal": 200},
+	{"id": "house", "name": "Gospodarz", "desc": "Ukończ drewniany dom.", "stat": "house", "goal": 1},
+	{"id": "voyager", "name": "Wilk morski", "desc": "Odbądź 5 rejsów.", "stat": "voyages", "goal": 5},
+	{"id": "walker", "name": "Wędrowiec", "desc": "Przejdź 5 km.", "stat": "walked", "goal": 5000},
+	# ulepszenia
+	{"id": "upgrader", "name": "Złota rączka", "desc": "Kup 5 ulepszeń.", "stat": "upgrades", "goal": 5},
+	{"id": "upgrader2", "name": "Majsterkowicz", "desc": "Kup 12 ulepszeń.", "stat": "upgrades", "goal": 12},
+	{"id": "big_bag", "name": "Wielki plecak", "desc": "Ulepsz plecak do maksimum.", "stat": "bag_max", "goal": 1},
+	{"id": "sharp", "name": "Ostre narzędzia", "desc": "Ulepsz narzędzia do maksimum.", "stat": "tools_max", "goal": 1},
+	{"id": "fast_feet", "name": "Szybkie nogi", "desc": "Ulepsz buty do maksimum.", "stat": "boots_max", "goal": 1},
+	{"id": "otter", "name": "Morska wydra", "desc": "Ulepsz płetwy do maksimum.", "stat": "fins_max", "goal": 1},
+	# pomocnik AI
+	{"id": "helper", "name": "Nie jestem sam", "desc": "Zatrudnij Pomocnika AI.", "stat": "helper", "goal": 1},
+	{"id": "helper_max", "name": "Robot na pełnych obrotach", "desc": "Ulepsz Pomocnika AI do maksimum.", "stat": "helper_max", "goal": 1},
+	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
+]
 
 const GAME_VERSION := "0.09"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
@@ -64,6 +107,12 @@ const UPGRADES := [
 	{"id": "pletwy", "name": "Płetwy", "stat": "Zasięg pływania", "unit": " m",
 		"values": [3.0, 5.0, 7.0],
 		"costs": [{"liscie": 8, "drewno": 6}, {"liscie": 12, "drewno": 10, "kamien": 6}]},
+	# Pomocnik AI: dostępny od wyspy 2, drogi; poziomy skracają czas jednego uderzenia
+	{"id": "pomocnik", "name": "Pomocnik AI", "stat": "Zbiera co", "unit": " s", "requires_island": 2,
+		"values": [0.0, 3.0, 2.2, 1.5],
+		"costs": [{"deski": 12, "kamien": 12, "glina": 10, "len": 8},
+			{"deski": 20, "glina": 16, "len": 12},
+			{"deski": 26, "kamien": 22, "glina": 20}]},
 ]
 
 const WATER_SHADER := """
@@ -100,19 +149,26 @@ void fragment() {
 """
 
 var inventory := {"drewno": 0, "liscie": 0, "kamien": 0, "glina": 0, "len": 0, "deski": 0}
-var levels := {"plecak": 0, "narzedzia": 0, "buty": 0, "pletwy": 0}
+var levels := {"plecak": 0, "narzedzia": 0, "buty": 0, "pletwy": 0, "pomocnik": 0}
 var settings := {"sound": 0.8, "music": 0.5, "fps": 60, "zoom": 1.0}
 var boat_repaired := false
 var island := 1                 # aktualna wyspa
 var cfg := {}                   # dane aktualnej wyspy (islands.gd)
 var island_state := {}          # stan każdej wyspy: {"1": {"site_stage", "site_delivered", "small": {...}}}
 var visited := [1]
+var stats := {}                 # statystyki do osiągnięć
+var achievements := []          # zdobyte osiągnięcia (id)
 static var arrive_island := 0   # ustawiane przed przeładowaniem sceny po rejsie
 var _workbench: Node3D
 var _wb_pos := Vector3.INF
 var _npc: Node3D
 var _craft_cd := 0.0
 var _gps_site := false
+var _helper: Node3D
+var _chest: Node3D
+var _chest_label: Label3D
+var chest_pos := Vector3.ZERO
+var _chest_cd := 0.0
 var zoom := 1.0
 var player: Node3D
 var camera: Camera3D
@@ -124,6 +180,7 @@ var resources := []
 
 var _land := {}
 var _sand := {}
+var _path := {}
 var _pier_cells := {}
 var _pier_dir := Vector2(0.55, 0.83)
 var _pier_end := Vector3.ZERO
@@ -184,6 +241,7 @@ func _ready() -> void:
 	site.project_completed.connect(_on_project_completed)
 	site.block_placed.connect(_on_block_placed)
 	site.build_finished.connect(_on_build_finished)
+	chest_pos = SITE_POS + Vector3(-(site.half_ext.x + 1.9), 0, site.half_ext.y + 1.6)
 
 	player = Player.new()
 	player.position = Vector3(0, 0, 4)
@@ -228,6 +286,8 @@ func _ready() -> void:
 		player.rotation.y = atan2(-_pier_dir.x, -_pier_dir.y)
 		camera.position = Vector3(player.position.x, 0, player.position.z) + CAMERA_OFFSET
 		begin_play(false)
+		if island == 2:
+			stat_flag("visit2")
 		if not visited.has(island):
 			visited.append(island)
 			hud.show_banner(cfg.name, "Nowa wyspa! " + goal_info().note)
@@ -254,7 +314,7 @@ func begin_play(animate := true) -> void:
 
 func _title_camera() -> void:
 	var a := _t * 0.12
-	camera.global_position = Vector3(cos(a) * 23.0, 15.0, sin(a) * 23.0)
+	camera.global_position = Vector3(cos(a), 0, sin(a)) * ISLAND_R * 2.1 + Vector3(0, ISLAND_R * 1.36, 0)
 	camera.look_at(Vector3(0, -1.0, 0))
 
 
@@ -279,10 +339,27 @@ func _make_environment() -> void:
 
 func _make_island() -> void:
 	var cells := []
-	for x in range(-14, 15):
-		for z in range(-14, 15):
-			var d := Vector2(x, z).length() + _rng.randf_range(-0.7, 0.7)
+	var lily := []
+	# kształt brzegu: amplituda, liczba „płatków” (zatoczek), przesunięcie
+	var coast: Array = cfg.get("coast", [0.0, 3, 0.0])
+	var pond: Array = cfg.get("pond", [])
+	# ścieżka z placu budowy w stronę pomostu
+	var path_a := Vector2(SITE_POS.x, SITE_POS.z + 3.5)
+	var path_b: Vector2 = (cfg.pier_dir as Vector2).normalized() * (ISLAND_R - 1.0)
+	for x in range(-20, 21):
+		for z in range(-20, 21):
+			var v := Vector2(x, z)
+			var d := v.length() + _rng.randf_range(-0.7, 0.7) - float(coast[0]) * sin(int(coast[1]) * atan2(z, x) + float(coast[2]))
 			if d > ISLAND_R:
+				continue
+			if not pond.is_empty() and v.distance_to(pond[0]) < float(pond[1]):
+				# staw: dno pod wodą, brak lądu (można w nim pływać)
+				cells.append([Vector3(x, -1.6, z), Color(0.55, 0.50, 0.36)])
+				if _rng.randf() < 0.3:
+					lily.append(_decor(Vector3(x + _rng.randf_range(-0.3, 0.3), -0.73, z + _rng.randf_range(-0.3, 0.3)),
+						Vector3(0.45, 0.04, 0.45), _rng.randf_range(0, TAU), Color(0.30, 0.65, 0.28)))
+					if _rng.randf() < 0.4:
+						lily.append(_decor(Vector3(x, -0.68, z), Vector3(0.15, 0.1, 0.15), 0.0, Color(1.0, 0.75, 0.85)))
 				continue
 			var grass := d < ISLAND_R - float(cfg.sand_band)
 			var top: Color
@@ -293,12 +370,17 @@ func _make_island() -> void:
 			else:
 				top = Color(0.94, 0.86, 0.60) if _rng.randf() < 0.7 else Color(0.89, 0.80, 0.53)
 				side = Color(0.82, 0.72, 0.48)
+			if cfg.get("path", false) and grass and Geometry2D.get_closest_point_to_segment(v, path_a, path_b).distance_to(v) < 0.75:
+				top = Color(0.78, 0.74, 0.64) if _rng.randf() < 0.6 else Color(0.70, 0.66, 0.58)
+				_path[Vector2i(x, z)] = true
 			cells.append([Vector3(x, -0.5, z), top])
 			cells.append([Vector3(x, -1.5, z), side])
 			_land[Vector2i(x, z)] = true
 			if not grass:
 				_sand[Vector2i(x, z)] = true
 	_add_multimesh(cells.map(func(c): return [Transform3D(Basis(), c[0]), c[1]]), true)
+	if not lily.is_empty():
+		_add_multimesh(lily, false)
 
 
 # Wiele klocków jednym wywołaniem rysowania (szybko na telefonie).
@@ -466,6 +548,7 @@ func _make_resources() -> void:
 		taken.append(Vector2(_pier_end.x, _pier_end.z) - _pier_dir * (5 + i))
 	if _wb_pos != Vector3.INF:
 		taken.append(Vector2(_wb_pos.x, _wb_pos.z))
+	taken.append(Vector2(chest_pos.x, chest_pos.z))
 	var plan: Array = cfg.resources
 	for entry in plan:
 		var placed := 0
@@ -552,6 +635,28 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			for berry in [Vector3(0.45, 0.6, 0.45), Vector3(-0.4, 0.75, 0.3), Vector3(0.2, 1.15, 0.2)]:
 				visual.add_child(Vox.cube(Color(0.85, 0.2, 0.25), berry, Vector3(0.18, 0.18, 0.18)))
 			node.setup("liscie", 3, visual, 0.7, Color(0.35, 0.28, 0.16), 1.7)
+		"big_tree":
+			# wielki dąb: wolniej się go ścina, ale każde uderzenie daje 4 drewna
+			_build_big_oak(visual)
+			node.setup("drewno", 3, visual, 1.1, Color(0.45, 0.30, 0.17), 1.8)
+			node.yield_amount = 4
+			node.slow = 1.6
+			node.respawn_time = 60.0
+			node.canopy = Vector2(5.0, 2.3)
+			node._stump.scale = Vector3(2.0, 1.4, 2.0)
+		"big_rock":
+			# wielki głaz: wolniej się go rozbija, ale każde uderzenie daje 4 kamienie
+			var g1 := Color(0.56, 0.56, 0.58)
+			var g2 := Color(0.46, 0.46, 0.50)
+			visual.add_child(Vox.cube(g1, Vector3(0, 0.7, 0), Vector3(2.0, 1.4, 1.7)))
+			visual.add_child(Vox.cube(g2, Vector3(0.4, 1.6, 0.1), Vector3(1.2, 0.7, 1.1)))
+			visual.add_child(Vox.cube(g2, Vector3(-0.9, 0.35, 0.6), Vector3(0.8, 0.7, 0.8)))
+			visual.add_child(Vox.cube(Color(0.40, 0.55, 0.30), Vector3(-0.3, 1.45, -0.3), Vector3(0.9, 0.12, 0.7)))   # mech
+			node.setup("kamien", 3, visual, 1.15, Color(0.48, 0.48, 0.52), 2.4)
+			node.yield_amount = 4
+			node.slow = 1.6
+			node.respawn_time = 60.0
+			node._stump.scale = Vector3(2.4, 1.2, 2.2)
 		"clay":
 			# glina: pomarańczowo-brązowy kopiec (łopata)
 			var c1 := Color(0.74, 0.46, 0.32)
@@ -598,6 +703,21 @@ func _build_oak(visual: Node3D) -> void:
 		visual.add_child(Vox.cube(leaf if off.y > 3.2 else leaf2, off, Vector3(1.1, 0.9, 1.1)))
 
 
+# Wielki dąb: gruby pień 2x2, szeroka korona.
+func _build_big_oak(visual: Node3D) -> void:
+	var trunk := Color(0.45, 0.30, 0.17)
+	var trunk2 := Color(0.40, 0.26, 0.15)
+	for y in 4:
+		visual.add_child(Vox.cube(trunk if y % 2 == 0 else trunk2, Vector3(0, 0.5 + y, 0), Vector3(1.1, 1.0, 1.1)))
+	for r in [Vector3(0.7, 0.2, 0), Vector3(-0.7, 0.2, 0.1), Vector3(0, 0.2, 0.7)]:
+		visual.add_child(Vox.cube(trunk2, r, Vector3(0.5, 0.4, 0.5)))   # korzenie
+	var leaf := Color(0.22, 0.52, 0.22, 0.82)
+	var leaf2 := Color(0.28, 0.60, 0.26, 0.82)
+	for off in [Vector3(0, 4.6, 0), Vector3(1.3, 4.3, 0.2), Vector3(-1.3, 4.3, -0.2), Vector3(0.2, 4.3, 1.3),
+			Vector3(-0.2, 4.3, -1.3), Vector3(0.8, 5.4, 0.6), Vector3(-0.7, 5.5, -0.5), Vector3(0, 6.1, 0)]:
+		visual.add_child(Vox.cube(leaf if off.y > 5.0 else leaf2, off, Vector3(1.6, 1.3, 1.6)))
+
+
 # Brzoza (wyspa 2): biały pień w czarne kreski, jasna korona.
 func _build_birch(visual: Node3D) -> void:
 	for y in 4:
@@ -640,7 +760,7 @@ func _make_decor() -> void:
 	var items := []
 	var flowers := [Color(1.0, 0.85, 0.2), Color(1, 1, 1), Color(1.0, 0.55, 0.75), Color(0.7, 0.5, 1.0), Color(1.0, 0.35, 0.3)]
 	for cell in _land.keys():
-		if _pier_cells.has(cell):
+		if _pier_cells.has(cell) or _path.has(cell):
 			continue
 		var p := Vector3(cell.x, 0, cell.y)
 		if absf(p.x - SITE_POS.x) < 3.4 and absf(p.z - SITE_POS.z) < 3.4:
@@ -666,7 +786,7 @@ func _make_decor() -> void:
 					var h := _rng.randf_range(0.22, 0.42)
 					var bo := Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.12, 0.12))
 					items.append(_decor(p + o + bo, Vector3(0.08, h, 0.08), rot, Color(0.30, 0.58, 0.22) if k % 2 == 0 else Color(0.36, 0.66, 0.26)))
-			elif r < 0.39:
+			elif r < 0.32 + float(cfg.get("flowers", 0.07)):
 				items.append(_decor(p + o, Vector3(0.05, 0.3, 0.05), rot, Color(0.3, 0.55, 0.2)))
 				items.append(_decor(p + o + Vector3(0, 0.3, 0), Vector3(0.17, 0.12, 0.17), rot, flowers[_rng.randi() % flowers.size()]))
 			elif r < 0.41:
@@ -726,7 +846,9 @@ func can_afford(cost: Dictionary) -> bool:
 
 # Liczba z jednostką; spacja przed jednostką jest twarda (\u00a0), żeby jednostka nie spadała do nowej linii.
 func fmt_value(u: Dictionary, v: float, with_unit := true) -> String:
-	var n := "%.2f" % v if u.id == "narzedzia" else ("%.1f" % v if u.id == "buty" else "%d" % int(v))
+	if u.id == "pomocnik" and v <= 0.0:
+		return "brak"
+	var n := "%.2f" % v if u.id == "narzedzia" else ("%.1f" % v if u.id in ["buty", "pomocnik"] else "%d" % int(v))
 	var unit: String = str(u.unit).strip_edges()
 	return n + ("\u00a0" + unit if with_unit and unit != "" else "")
 
@@ -747,17 +869,160 @@ func buy_upgrade(id: String) -> void:
 		inventory[item] -= int(u.costs[lvl][item])
 	levels[id] = lvl + 1
 	_apply_upgrades()
+	stat_add("upgrades")
+	if levels[id] >= u.values.size() - 1:
+		stat_flag(MAX_FLAGS[id])
+	if id == "pomocnik":
+		stat_flag("helper")
 	sfx.play("upgrade", 0.0)
 	player.bounce()
 	_warned = ""
 	_mark_dirty(true)
-	hud.show_toast("%s: poziom %d!" % [u.name, levels[id] + 1])
+	if id == "pomocnik":
+		hud.show_toast("Pomocnik AI zatrudniony!" if levels[id] == 1 else "Pomocnik AI: poziom %d!" % levels[id])
+	else:
+		hud.show_toast("%s: poziom %d!" % [u.name, levels[id] + 1])
 	hud.refresh()
 
 
 func _apply_upgrades() -> void:
 	player.set_bag_level(levels.plecak)
 	player.set_tool_level(levels.narzedzia)
+	if levels.pomocnik > 0 and _helper == null:
+		_spawn_helper_and_chest()
+
+
+# ---------- Osiągnięcia ----------
+
+func stat_add(key: String, n := 1, silent := false) -> void:
+	stats[key] = int(stats.get(key, 0)) + n
+	_check_achievements(key, silent)
+
+
+# Ustawia flagę (0/1) bez podwajania, np. "szałas ukończony".
+func stat_flag(key: String, silent := false) -> void:
+	if int(stats.get(key, 0)) < 1:
+		stats[key] = 1
+	_check_achievements(key, silent)
+
+
+func _check_achievements(key: String, silent: bool) -> void:
+	for a in ACHIEVEMENTS:
+		if a.stat == key and not achievements.has(a.id) and int(stats.get(key, 0)) >= int(a.goal):
+			achievements.append(a.id)
+			_mark_dirty(true)
+			if not silent and hud:
+				hud.show_achievement(a.name, a.desc)
+				sfx.play("upgrade", 0.0, 0.8)
+
+
+# Zapisy sprzed osiągnięć: zalicz to, co już zrobione (bez okienek).
+func _sync_progress_stats() -> void:
+	var s1: Dictionary = island_state.get("1", {})
+	if int(s1.get("site_stage", 0)) >= 3:
+		stat_flag("shack", true)
+	var boat_st: Dictionary = s1.get("small", {}).get("boat", {})
+	if int(boat_st.get("stage", 0)) >= 2:
+		stat_flag("boat", true)
+	if visited.has(2):
+		stat_flag("visit2", true)
+	if int(island_state.get("2", {}).get("site_stage", 0)) >= 4:
+		stat_flag("house", true)
+	if levels.pomocnik > 0:
+		stat_flag("helper", true)
+	for id in MAX_FLAGS:
+		if levels[id] >= _upg(id).values.size() - 1:
+			stat_flag(MAX_FLAGS[id], true)
+	if int(island_state.get("2", {}).get("small", {}).get("workbench", {}).get("stage", 0)) >= 1:
+		stat_flag("workbench", true)
+
+
+# ---------- Pomocnik AI i skrzynka ----------
+
+func _spawn_helper_and_chest() -> void:
+	_chest = Node3D.new()
+	_chest.position = chest_pos
+	_chest.rotation.y = 0.3
+	add_child(_chest)
+	var wood := Color(0.55, 0.36, 0.20)
+	_chest.add_child(Vox.cube(wood, Vector3(0, 0.3, 0), Vector3(1.0, 0.6, 0.7)))
+	_chest.add_child(Vox.cube(wood.darkened(0.2), Vector3(0, 0.68, 0), Vector3(1.04, 0.18, 0.74)))
+	_chest.add_child(Vox.cube(Color(0.95, 0.78, 0.25), Vector3(0, 0.55, 0.36), Vector3(0.14, 0.18, 0.04)))
+	for x in [-0.45, 0.45]:
+		_chest.add_child(Vox.cube(Color(0.35, 0.35, 0.38), Vector3(x, 0.4, 0), Vector3(0.06, 0.62, 0.76)))
+	_chest_label = Label3D.new()
+	_chest_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_chest_label.font_size = 40
+	_chest_label.pixel_size = 0.01
+	_chest_label.outline_size = 12
+	_chest_label.position = Vector3(0, 1.35, 0)
+	_chest.add_child(_chest_label)
+	_update_chest_label()
+	_helper = Helper.new()
+	_helper.main = self
+	_helper.position = chest_pos + Vector3(1.0, 0, 0.6)
+	add_child(_helper)
+
+
+func _chest_total() -> int:
+	var n := 0
+	for k in _state().chest:
+		n += int(_state().chest[k])
+	return n
+
+
+func chest_free_space() -> int:
+	return CHEST_CAP - _chest_total()
+
+
+func chest_add(items: Dictionary) -> void:
+	var box: Dictionary = _state().chest
+	for item in items:
+		var n: int = mini(int(items[item]), chest_free_space())
+		if n > 0:
+			box[item] = int(box.get(item, 0)) + n
+	_update_chest_label()
+	_pop(_chest, 1.12)
+	_mark_dirty()
+
+
+func _update_chest_label() -> void:
+	if _chest_label:
+		var n := _chest_total()
+		_chest_label.text = "Skrzynka %d/%d" % [n, CHEST_CAP]
+		_chest_label.modulate = Color(1, 0.6, 0.5) if n >= CHEST_CAP else Color.WHITE
+
+
+# Co ma zbierać pomocnik: surowce potrzebne do aktualnego celu (deski = drewno),
+# a gdy nic nie trzeba, to dowolne z tej wyspy. Wybiera najbliższe dostępne źródło na lądzie.
+func helper_pick_resource(from: Vector3) -> Node3D:
+	var wanted := {}
+	var g := current_goal()
+	var need: Dictionary = site.remaining() if g == "site" else (small_remaining(g) if g != "" else {})
+	for item in need:
+		wanted["drewno" if item == "deski" else item] = true
+	var best: Node3D = null
+	var best_d := INF
+	for pass_i in 2:
+		for r in resources:
+			if not r.is_available() or r.position.y < -0.1 or not _on_land(r.position) or r == _work_target:
+				continue
+			if pass_i == 0 and not wanted.has(r.item):
+				continue
+			var d := from.distance_to(r.position)
+			if d < best_d:
+				best_d = d
+				best = r
+		if best:
+			return best
+	return null
+
+
+func helper_hit_fx(r: Node3D, item: String, at: Vector3) -> void:
+	var dist := at.distance_to(player.global_position)
+	if dist < 12.0:
+		sfx.play(HIT_SOUNDS.get(item, "chop"), 0.15, clampf(0.6 - dist * 0.04, 0.15, 0.6))
+	_spawn_chips_to(item, r.global_position + Vector3(0, 1.0, 0), at + Vector3(0, 1.5, 0))
 
 
 # ---------- Pętla gry ----------
@@ -827,17 +1092,24 @@ func _follow_camera(delta: float) -> void:
 		camera.position += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * _shake * 0.35
 
 
+var _walk_acc := 0.0
+
+
 func _move_player(step: Vector3) -> void:
 	for axis in [Vector3(step.x, 0, 0), Vector3(0, 0, step.z)]:
 		var next: Vector3 = player.position + axis
 		if _walkable(next):
 			player.position = next
+			_walk_acc += axis.length()
 		elif _far_warn_cd <= 0.0:
 			_far_warn_cd = 5.0
 			if levels.pletwy < _upg("pletwy").values.size() - 1:
 				hud.show_toast("Za daleko! Ulepsz płetwy, by pływać dalej.")
 			else:
 				hud.show_toast("Dalej jest otwarte morze.")
+	if _walk_acc >= 10.0:
+		stat_add("walked", int(_walk_acc))
+		_walk_acc -= int(_walk_acc)
 	_push_out_of_obstacles()
 
 
@@ -850,12 +1122,24 @@ func _walkable(p: Vector3) -> bool:
 
 
 func _push_out_of_obstacles() -> void:
-	var pp := Vector2(player.position.x, player.position.z)
+	var pp := push_out_point(Vector2(player.position.x, player.position.z), 0.35, null)
+	if _chest and pp.distance_to(Vector2(chest_pos.x, chest_pos.z)) < 0.9:
+		var cp := Vector2(chest_pos.x, chest_pos.z)
+		pp = cp + (pp - cp).normalized() * 0.9
+	player.position = Vector3(pp.x, player.position.y, pp.y)
+
+
+func is_land(p: Vector3) -> bool:
+	return _on_land(p)
+
+
+# Wypycha punkt (postać, pomocnik) z przeszkód: surowce, plac budowy, warsztat.
+func push_out_point(pp: Vector2, body_r: float, ignore: Node3D) -> Vector2:
 	for r in resources:
-		if not r.is_available():
+		if not r.is_available() or r == ignore:
 			continue
 		var rp := Vector2(r.position.x, r.position.z)
-		var min_d: float = r.radius + 0.35
+		var min_d: float = r.radius + body_r
 		var d := pp.distance_to(rp)
 		if d < min_d:
 			pp = rp + (pp - rp).normalized() * min_d if d > 0.001 else rp + Vector2(min_d, 0)
@@ -872,7 +1156,7 @@ func _push_out_of_obstacles() -> void:
 		var wp := Vector2(_wb_pos.x, _wb_pos.z)
 		if pp.distance_to(wp) < 1.25:
 			pp = wp + (pp - wp).normalized() * 1.25
-	player.position = Vector3(pp.x, player.position.y, pp.y)
+	return pp
 
 
 func _auto_actions(delta: float) -> void:
@@ -918,8 +1202,36 @@ func _auto_actions(delta: float) -> void:
 				_mark_dirty()
 				hud.refresh()
 				return
-	# 1c) Przy gotowym warsztacie: rób deski z drewna
 	var cap := item_capacity()
+	# 1c) Przy skrzynce pomocnika: przenoś surowce do plecaka
+	if _chest and Vector2(player.position.x - chest_pos.x, player.position.z - chest_pos.z).length() < 1.9:
+		var box: Dictionary = _state().chest
+		var pick := ""
+		for item in box:
+			if int(box[item]) > 0 and inventory[item] < cap:
+				pick = item
+				break
+		if pick != "":
+			_chest_cd -= delta
+			player.working = true
+			player.work_mode = "throw"
+			player.face_point(chest_pos)
+			if _chest_cd <= 0.0:
+				_chest_cd = 0.14
+				box[pick] = int(box[pick]) - 1
+				if int(box[pick]) <= 0:
+					box.erase(pick)
+				inventory[pick] += 1
+				stat_add("chest_taken")
+				_spawn_chips(pick, chest_pos + Vector3(0, 0.8, 0))
+				_update_chest_label()
+				_mark_dirty()
+				hud.refresh()
+			return
+		elif not box.is_empty() and _warned != "chest_full":
+			_warned = "chest_full"
+			hud.show_toast("Plecak pełny na surowce ze skrzynki.")
+	# 1d) Przy gotowym warsztacie: rób deski z drewna
 	if _workbench and small_done("workbench") and _near_small("workbench") and inventory.drewno > 0 and inventory.deski < cap:
 		var interval := CRAFT_INTERVAL * (0.5 if _npc else 1.0)
 		if _work_target != _workbench:
@@ -935,6 +1247,7 @@ func _auto_actions(delta: float) -> void:
 			_craft_cd += interval
 			inventory.drewno -= 1
 			inventory.deski += 1
+			stat_add("planks")
 			sfx.play("saw", 0.08)
 			_spawn_chips("deski", _wb_pos + Vector3(0, 1.1, 0))
 			_float_text("+1 Deski", _wb_pos + Vector3(0, 2.2, 0))
@@ -963,7 +1276,7 @@ func _auto_actions(delta: float) -> void:
 			_warned = full_near.item
 			hud.show_toast("Brak miejsca na %s! Zanieś je na budowę albo ulepsz plecak." % ITEM_NAMES_LOWER[full_near.item])
 		return
-	var interval := stat("narzedzia")
+	var interval: float = stat("narzedzia") * near.slow
 	if near != _work_target:
 		_work_target = near
 		_action_cd = interval          # pełny zamach przed pierwszym uderzeniem
@@ -978,10 +1291,16 @@ func _auto_actions(delta: float) -> void:
 		player.work_phase = 0.0
 		var got: String = near.hit()
 		if got != "":
-			inventory[got] += 1
+			var amount: int = mini(near.yield_amount, cap - inventory[got])
+			inventory[got] += amount
+			stat_add("got_" + got, amount)
+			if not _on_land(near.position):
+				stat_add("got_kelp", amount)
+			if near.yield_amount > 1 and not near.is_available():
+				stat_add("big_tree_down" if got == "drewno" else "big_rock_down")
 			sfx.play(HIT_SOUNDS[got], 0.12)
 			_spawn_chips(got, near.global_position + Vector3(0, 1.0, 0))
-			_float_text("+1 " + ITEM_NAMES[got], near.global_position + Vector3(0, 2.4, 0))
+			_float_text("+%d %s" % [amount, ITEM_NAMES[got]], near.global_position + Vector3(0, 2.4 + (1.0 if near.yield_amount > 1 else 0.0), 0))
 			_mark_dirty()
 			hud.refresh()
 
@@ -998,6 +1317,8 @@ func _state() -> Dictionary:
 	var key := str(island)
 	if not island_state.has(key):
 		island_state[key] = {"site_stage": 0, "site_delivered": {}, "small": {}}
+	if not island_state[key].has("chest"):
+		island_state[key]["chest"] = {}
 	return island_state[key]
 
 
@@ -1093,6 +1414,10 @@ func _small_stage_landed(id: String) -> void:
 		sfx.play("fanfare", 0.0)
 		_confetti(_small_node(id).global_position + Vector3(0, 2, 0))
 		hud.show_banner(SMALL_PROJECTS[id].done[0], SMALL_PROJECTS[id].done[1])
+		if id == "boat":
+			stat_flag("boat")
+		elif id == "workbench":
+			stat_flag("workbench")
 	else:
 		sfx.play("stage", 0.0)
 		hud.show_toast("Etap ukończony: %s!" % SMALL_PROJECTS[id].stages[int(ss.stage) - 1].name)
@@ -1206,12 +1531,12 @@ func _player_hidden() -> bool:
 		if not r.is_available() or r.position.y < -0.1:
 			continue
 		var c: Vector3 = r.position
-		if Vector2(c.x - to.x, c.z - to.z).length() > 6.0:
+		if Vector2(c.x - to.x, c.z - to.z).length() > 7.0:
 			continue
 		if r.item == "drewno":
-			if _segment_hits_sphere(from, to, c + Vector3(0, 3.5, 0), 1.35):
+			if _segment_hits_sphere(from, to, c + Vector3(0, r.canopy.x, 0), r.canopy.y):
 				return true
-		elif AABB(c - Vector3(0.65, 0, 0.65), Vector3(1.3, 1.3, 1.3)).intersects_segment(from, to):
+		elif AABB(c - Vector3(r.radius * 0.85, 0, r.radius * 0.85), Vector3(r.radius * 1.7, r.radius * 1.7, r.radius * 1.7)).intersects_segment(from, to):
 			return true
 	if _workbench and AABB(_wb_pos - Vector3(0.9, 0, 0.5), Vector3(1.8, 1.1, 1.0)).intersects_segment(from, to):
 		return true
@@ -1309,6 +1634,7 @@ func _on_build_finished() -> void:
 	_shake = 0.5
 	_confetti(SITE_POS + Vector3(0, site.built_top, 0))
 	hud.show_banner(cfg.site_done[0], cfg.site_done[1])
+	stat_flag("shack" if island == 1 else "house")
 	if island == 2:
 		_spawn_npc(true)
 	hud.refresh()
@@ -1366,6 +1692,7 @@ func sail_to(dest: int) -> void:
 		hud.fade_to(1.0, 1.2, "Wyspa %d · %s" % [dest, dcfg.name], "Płyniemy…"))
 	t2.tween_interval(2.2)
 	t2.tween_callback(func():
+		stat_add("voyages")
 		island = dest
 		save_game()
 		arrive_island = dest
@@ -1373,6 +1700,17 @@ func sail_to(dest: int) -> void:
 
 
 # ---------- Efekty ----------
+
+# Kosteczki lecą do dowolnego punktu (np. do pomocnika).
+func _spawn_chips_to(item: String, from: Vector3, to: Vector3) -> void:
+	for i in 2:
+		var c := Vox.cube(ITEM_COLORS[item], from, Vector3(0.14, 0.14, 0.14))
+		add_child(c)
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(c, "position", to, 0.4 + i * 0.08).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(c, "scale", Vector3(0.3, 0.3, 0.3), 0.45)
+		tw.chain().tween_callback(c.queue_free)
+
 
 # Kosteczki surowca lecą z drzewa/skały do plecaka postaci.
 func _spawn_chips(item: String, from: Vector3) -> void:
@@ -1490,7 +1828,8 @@ func save_game() -> void:
 		st.site_stage = site.stage
 		st.site_delivered = site.delivered
 	var data := {"version": GAME_VERSION, "save_version": 2, "island": island, "visited": visited,
-		"inventory": inventory, "levels": levels, "islands": island_state}
+		"inventory": inventory, "levels": levels, "islands": island_state,
+		"stats": stats, "achievements": achievements}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
@@ -1515,6 +1854,11 @@ func _load_game(data: Dictionary) -> void:
 			visited.append(int(v))
 		if not visited.has(1):
 			visited.append(1)
+		for k in data.get("stats", {}):
+			stats[k] = int(data.stats[k])
+		achievements = []
+		for a in data.get("achievements", []):
+			achievements.append(str(a))
 		if data.has("islands"):
 			island_state = data.islands
 		else:
@@ -1538,6 +1882,7 @@ func _load_game(data: Dictionary) -> void:
 			d[k] = int(ss.delivered[k])
 		ss.delivered = d
 	_refresh_boat_flag()
+	_sync_progress_stats()
 
 
 func new_game() -> void:

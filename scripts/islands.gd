@@ -1,4 +1,6 @@
 # Dane wysp. Każda wyspa ma własny wygląd, surowce, kolejne cele i pomost z łodzią.
+# Zasada: każda kolejna wyspa jest większa (radius) i ma własny kształt brzegu (coast),
+# kolory, roślinność i charakterystyczny element krajobrazu (np. staw, ścieżka).
 # Nowa wyspa = nowy wpis tutaj (i ewentualnie nowy projekt w build_site.gd).
 extends RefCounted
 
@@ -6,10 +8,11 @@ const ISLANDS := {
 	1: {
 		"name": "Plaża Rozbitka",
 		"seed": 2026,
+		"radius": 13.0,
 		"sand_band": 2.6,
 		"grass": [Color(0.42, 0.72, 0.30), Color(0.37, 0.66, 0.27)],
 		"pier_dir": Vector2(0.55, 0.83),
-		"resources": [["tree", 11], ["rock", 7], ["bush", 6]],
+		"resources": [["big_tree", 2], ["big_rock", 2], ["tree", 14], ["rock", 9], ["bush", 8]],
 		"project": "shack",
 		# kolejne cele na wyspie; "site" = wielka budowla, reszta to małe projekty (SMALL_PROJECTS w main.gd)
 		"goals": ["site", "boat"],
@@ -20,11 +23,15 @@ const ISLANDS := {
 	2: {
 		"name": "Zielona Dolina",
 		"seed": 777,
-		"radius": 12.6,
+		"radius": 15.0,
+		"coast": [1.3, 3, 0.8],                    # falisty brzeg z trzema zatoczkami
+		"pond": [Vector2(-9.0, -8.0), 2.4],        # staw z liliami
+		"path": true,                              # kamienna ścieżka od domu do pomostu
+		"flowers": 0.16,                           # łąka: więcej kwiatów
 		"sand_band": 1.7,
 		"grass": [Color(0.36, 0.70, 0.30), Color(0.31, 0.63, 0.26)],
 		"pier_dir": Vector2(-0.6, 0.8),
-		"resources": [["clay", 5], ["flax", 6], ["rock", 6], ["tree", 11], ["bush", 4]],
+		"resources": [["big_tree", 3], ["big_rock", 2], ["clay", 7], ["flax", 8], ["rock", 8], ["tree", 15], ["bush", 6]],
 		"project": "house",
 		"goals": ["workbench", "site"],
 		"items": ["drewno", "liscie", "kamien", "glina", "len", "deski"],

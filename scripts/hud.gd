@@ -57,6 +57,7 @@ func build(p_main: Node) -> void:
 	_build_settings()
 	_build_confirm()
 	_build_voyage()
+	_build_achievements()
 	_build_fade()
 	_build_update_button()
 	joystick.blockers = [_upg_button, _sail_button, _upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_button] + _late_blockers
@@ -238,6 +239,109 @@ func _build_toast() -> void:
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.add_theme_color_override("font_color", Color(1, 0.95, 0.65))
 	_toast_panel.add_child(_toast)
+
+
+# ---------- Osiągnięcia ----------
+
+var _ach_panel: PanelContainer
+var _ach_title: Label
+var _ach_list: VBoxContainer
+var _ach_popup: PanelContainer
+var _ach_popup_name: Label
+var _ach_tween: Tween
+
+
+func _build_achievements() -> void:
+	_ach_panel = _center_panel(640, 1000)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	_ach_panel.add_child(col)
+	_ach_title = _label(40)
+	_ach_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_ach_title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	_ach_list = VBoxContainer.new()
+	_ach_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ach_list.add_theme_constant_override("separation", 10)
+	scroll.add_child(_ach_list)
+	col.add_child(_button("Wróć", func(): _show_only(_menu_panel)))
+
+	# okienko po zdobyciu osiągnięcia (u góry ekranu)
+	_ach_popup = PanelContainer.new()
+	_ach_popup.add_theme_stylebox_override("panel", _box(Color(0.16, 0.12, 0.04, 0.92), 20, 14))
+	_ach_popup.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_ach_popup.offset_left = -300
+	_ach_popup.offset_right = 300
+	_ach_popup.offset_top = 520
+	_ach_popup.offset_bottom = 640
+	_ach_popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ach_popup.visible = false
+	ui.add_child(_ach_popup)
+	var pc := VBoxContainer.new()
+	pc.add_theme_constant_override("separation", 2)
+	_ach_popup.add_child(pc)
+	var head := _label(24, "Osiągnięcie zdobyte!")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	pc.add_child(head)
+	_ach_popup_name = _label(34)
+	_ach_popup_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ach_popup_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pc.add_child(_ach_popup_name)
+
+
+func show_achievement(title: String, desc: String) -> void:
+	_ach_popup_name.text = title + "\n" + desc
+	_ach_popup_name.add_theme_font_size_override("font_size", 28)
+	_ach_popup.visible = true
+	_ach_popup.offset_bottom = 660
+	_ach_popup.pivot_offset = Vector2(300, 60)
+	_ach_popup.scale = Vector2(0.6, 0.6)
+	_ach_popup.modulate.a = 0.0
+	if _ach_tween and _ach_tween.is_valid():
+		_ach_tween.kill()
+	_ach_tween = create_tween().set_parallel(true)
+	_ach_tween.tween_property(_ach_popup, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_ach_tween.tween_property(_ach_popup, "modulate:a", 1.0, 0.2)
+	_ach_tween.chain().tween_interval(2.8)
+	_ach_tween.chain().tween_property(_ach_popup, "modulate:a", 0.0, 0.5)
+	_ach_tween.chain().tween_callback(func(): _ach_popup.visible = false)
+
+
+func open_achievements() -> void:
+	for c in _ach_list.get_children():
+		c.queue_free()
+	var got := 0
+	for a in main.ACHIEVEMENTS:
+		var done: bool = main.achievements.has(a.id)
+		if done:
+			got += 1
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _box(Color(0.25, 0.20, 0.06, 0.9) if done else Color(0.14, 0.16, 0.22, 0.9), 14, 10))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		row.add_child(h)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(info)
+		var n := _label(28, a.name)
+		n.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35) if done else Color(0.85, 0.87, 0.92))
+		info.add_child(n)
+		var d := _label(22, a.desc)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.modulate.a = 0.85
+		info.add_child(d)
+		var have := mini(int(main.stats.get(a.stat, 0)), int(a.goal))
+		var st := _label(24, "Zdobyte" if done else ("%d/%d" % [have, int(a.goal)] if int(a.goal) > 1 else "—"))
+		st.add_theme_color_override("font_color", Color(0.5, 1.0, 0.55) if done else Color(0.75, 0.78, 0.85))
+		st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(st)
+		_ach_list.add_child(row)
+	_ach_title.text = "Osiągnięcia %d/%d" % [got, main.ACHIEVEMENTS.size()]
+	_show_only(_ach_panel)
 
 
 # ---------- Wybór celu rejsu ----------
@@ -524,7 +628,7 @@ func _build_dim() -> void:
 
 
 func _modal_panels() -> Array:
-	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel, _voyage_panel]
+	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel, _voyage_panel, _ach_panel]
 
 
 func modal_open() -> bool:
@@ -584,7 +688,7 @@ func _build_upgrades() -> void:
 		btn.custom_minimum_size = Vector2(150, 80)
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(btn)
-		_upg_rows[u.id] = {"name": name_l, "effect": effect_l, "cost": cost_l, "button": btn}
+		_upg_rows[u.id] = {"name": name_l, "effect": effect_l, "cost": cost_l, "button": btn, "row": row}
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer)
@@ -600,7 +704,7 @@ func toggle_upgrades() -> void:
 # ---------- Menu, ustawienia, potwierdzenie ----------
 
 func _build_menu() -> void:
-	_menu_panel = _center_panel(560, 760)
+	_menu_panel = _center_panel(560, 860)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 16)
 	_menu_panel.add_child(col)
@@ -608,6 +712,7 @@ func _build_menu() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	col.add_child(_button("Wróć do gry", close_menu))
+	col.add_child(_button("Osiągnięcia", func(): open_achievements()))
 	col.add_child(_button("Ustawienia", func(): _show_only(_settings_panel)))
 	col.add_child(_button("Zapisz grę", func():
 		main.save_game()
@@ -726,7 +831,7 @@ func close_menu() -> void:
 
 
 func _show_only(panel: Control) -> void:
-	for p in [_menu_panel, _settings_panel, _confirm_panel]:
+	for p in [_menu_panel, _settings_panel, _confirm_panel, _ach_panel]:
 		p.visible = p == panel
 	if panel == _settings_panel:
 		_sound_slider.set_value_no_signal(main.settings.sound)
@@ -739,7 +844,7 @@ func _show_only(panel: Control) -> void:
 
 
 func menu_open() -> bool:
-	return _menu_panel.visible or _settings_panel.visible or _confirm_panel.visible
+	return _menu_panel.visible or _settings_panel.visible or _confirm_panel.visible or _ach_panel.visible
 
 
 func _update_input_lock() -> void:
@@ -944,9 +1049,19 @@ func _refresh_upgrades() -> bool:
 	var any_affordable := false
 	for u in main.UPGRADES:
 		var r: Dictionary = _upg_rows[u.id]
+		var locked: bool = u.has("requires_island") and not main.visited.has(int(u.requires_island))
+		r.row.visible = not locked
+		var sep = r.row.get_parent().get_child(r.row.get_index() - 1)
+		if sep is HSeparator:
+			sep.visible = not locked
+		if locked:
+			continue
 		var lvl: int = main.levels[u.id]
 		var max_lvl: int = u.values.size() - 1
-		r.name.text = "%s · poziom %d/%d" % [u.name, lvl + 1, max_lvl + 1]
+		# pomocnik: poziom 0 = niezatrudniony, więc liczymy od 0
+		var shown := lvl if u.id == "pomocnik" else lvl + 1
+		var shown_max := max_lvl if u.id == "pomocnik" else max_lvl + 1
+		r.name.text = "%s · poziom %d/%d" % [u.name, shown, shown_max]
 		if lvl >= max_lvl:
 			r.effect.text = "%s: %s (maks.)" % [u.stat, main.fmt_value(u, u.values[lvl])]
 			r.cost.text = ""
@@ -960,5 +1075,5 @@ func _refresh_upgrades() -> bool:
 		r.cost.text = "Koszt: " + main.cost_text(cost)
 		r.cost.add_theme_color_override("font_color", Color(0.6, 1, 0.6) if ok else Color(1, 0.6, 0.55))
 		r.button.disabled = not ok
-		r.button.text = "Ulepsz"
+		r.button.text = "Zatrudnij" if u.id == "pomocnik" and lvl == 0 else "Ulepsz"
 	return any_affordable

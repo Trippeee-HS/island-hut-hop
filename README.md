@@ -68,6 +68,19 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 - **Strzałka i GPS:** prowadzą do aktualnego celu, a gdy brakuje desek, do warsztatu.
 - **Poprawka:** żółty zarys postaci włącza się tylko wtedy, gdy postać faktycznie stoi za budowlą, koroną drzewa, skałą albo warsztatem. Na otwartej przestrzeni postać ma zawsze normalne kolory, niezależnie od telefonu.
 - **Dźwięki:** piła i kopanie.
+- **Większe wyspy:** Plaża Rozbitka ma promień 13 zamiast 11, a Zielona Dolina 15. Każda kolejna wyspa będzie większa i inna.
+- **Zielona Dolina ma własny krajobraz:** falisty brzeg z zatoczkami, staw z liliami, kamienną ścieżkę od domu do pomostu i łąkę pełną kwiatów.
+- **Wielki dąb i wielki głaz** (po 2 na wyspie): uderza się w nie wolniej, ale każde uderzenie daje 4 drewna albo 4 kamienie. Odrastają po 60 s.
+- **Pomocnik AI** (ulepszenie dostępne od wyspy 2):
+  - kosztuje Deski 12, Kamień 12, Glina 10, Len 8,
+  - to mały robot, który sam zbiera surowce potrzebne do aktualnego celu i znosi je do skrzynki,
+  - gdy staniesz przy skrzynce, surowce przejdą do plecaka,
+  - 3 poziomy (uderzenie co 3,0 → 2,2 → 1,5 s), skrzynka mieści 30 sztuk.
+- **30 osiągnięć:**
+  - okienko pojawia się po zdobyciu każdego z nich,
+  - lista z postępem jest w Menu → Osiągnięcia,
+  - na początku gry jest ich niewiele (szałas, wielki dąb lub głaz, pływanie, łódź), a większość wpada później,
+  - postęp ze starych zapisów zalicza się automatycznie.
 
 ### 0.08
 - Poprawka: postać nie ma już żółtych prześwitów na sobie. Żółty zarys pojawia się tylko wtedy, gdy postać jest naprawdę zasłonięta przez budynek albo drzewo.

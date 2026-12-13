@@ -14,6 +14,9 @@ var hp := 4
 var respawn_time := 25.0
 var radius := 0.8
 var bar_height := 1.6
+var yield_amount := 1        # ile surowca daje jedno uderzenie (wielki dąb: 4)
+var slow := 1.0              # mnożnik czasu uderzenia (wielki dąb: wolniej)
+var canopy := Vector2(3.5, 1.35)   # korona drzewa: wysokość środka i promień (do sprawdzania zasłaniania)
 
 var _visual: Node3D
 var _stump: MeshInstance3D
