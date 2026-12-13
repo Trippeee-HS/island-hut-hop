@@ -48,6 +48,7 @@ func build(p_main: Node) -> void:
 	_build_top()
 	_build_toast()
 	_build_bottom()
+	_build_banner()
 	_build_dim()
 	_build_title()
 	_build_upgrades()
@@ -227,6 +228,59 @@ func _build_toast() -> void:
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.add_theme_color_override("font_color", Color(1, 0.95, 0.65))
 	_toast_panel.add_child(_toast)
+
+
+# ---------- Duży napis po ukończeniu budowli ----------
+
+var _banner: VBoxContainer
+var _banner_title: Label
+var _banner_sub: Label
+var _banner_tween: Tween
+
+
+func _build_banner() -> void:
+	_banner = VBoxContainer.new()
+	_banner.set_anchors_preset(Control.PRESET_CENTER)
+	_banner.offset_left = -340
+	_banner.offset_right = 340
+	_banner.offset_top = -250
+	_banner.offset_bottom = -50
+	_banner.alignment = BoxContainer.ALIGNMENT_CENTER
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.visible = false
+	ui.add_child(_banner)
+	_banner_title = _label(76)
+	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.3))
+	_banner_title.add_theme_color_override("font_outline_color", Color(0.05, 0.12, 0.25))
+	_banner_title.add_theme_constant_override("outline_size", 22)
+	_banner_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	_banner_title.add_theme_constant_override("shadow_offset_y", 6)
+	_banner.add_child(_banner_title)
+	_banner_sub = _label(32)
+	_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner_sub.add_theme_constant_override("outline_size", 10)
+	_banner.add_child(_banner_sub)
+
+
+func show_banner(title: String, sub := "") -> void:
+	_banner_title.text = title
+	_banner_sub.text = sub
+	_banner.visible = true
+	_banner.pivot_offset = Vector2(340, 100)
+	_banner.scale = Vector2(0.4, 0.4)
+	_banner.modulate.a = 0.0
+	_toast_panel.modulate.a = 0.0
+	if _banner_tween and _banner_tween.is_valid():
+		_banner_tween.kill()
+	_banner_tween = create_tween()
+	_banner_tween.set_parallel(true)
+	_banner_tween.tween_property(_banner, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_banner_tween.tween_property(_banner, "modulate:a", 1.0, 0.25)
+	_banner_tween.chain().tween_interval(2.6)
+	_banner_tween.chain().tween_property(_banner, "modulate:a", 0.0, 0.6)
+	_banner_tween.chain().tween_callback(func(): _banner.visible = false)
 
 
 func show_toast(text: String) -> void:
@@ -811,28 +865,21 @@ func refresh() -> void:
 		_item_bars[item].add_theme_stylebox_override("fill", _bar_styles[style])
 		_item_labels[item].add_theme_color_override("font_color", Color(1, 0.55, 0.5) if ratio >= 1.0 else Color.WHITE)
 
-	var site = main.site
-	if site.is_complete():
-		_goal_title.text = "Szałas gotowy!"
-		for r in _goal_rows:
-			r.row.visible = false
-		_goal_note.text = "Łódź naprawiona. Idź na pomost i wypłyń na kolejną wyspę." if main.boat_repaired \
-			else "Naprawiam łódź..."
-	else:
-		var st: Dictionary = site.stages[site.stage]
-		_goal_title.text = "%s · etap %d/%d: %s" % [site.project_name, site.stage + 1, site.stages.size(), st.name]
-		var items: Array = st.cost.keys()
-		for i in _goal_rows.size():
-			var r: Dictionary = _goal_rows[i]
-			r.row.visible = i < items.size()
-			if i < items.size():
-				var item: String = items[i]
-				var need: int = st.cost[item]
-				var have: int = int(site.delivered.get(item, 0))
-				r.label.text = "%s %d/%d" % [main.ITEM_NAMES[item], have, need]
-				r.bar.value = float(have) / need
-				r.bar.add_theme_stylebox_override("fill", _bar_styles["done" if have >= need else "goal"])
-		_goal_note.text = "Zbieraj surowce i zanieś je na plac budowy."
+	# karta celu: aktualny projekt (szałas albo naprawa łodzi) z paskami surowców
+	var goal: Dictionary = main.goal_info()
+	_goal_title.text = goal.title
+	var rows: Array = goal.rows
+	for i in _goal_rows.size():
+		var r: Dictionary = _goal_rows[i]
+		r.row.visible = i < rows.size()
+		if i < rows.size():
+			var item: String = rows[i][0]
+			var have: int = rows[i][1]
+			var need: int = rows[i][2]
+			r.label.text = "%s %d/%d" % [main.ITEM_NAMES[item], have, need]
+			r.bar.value = float(have) / need
+			r.bar.add_theme_stylebox_override("fill", _bar_styles["done" if have >= need else "goal"])
+	_goal_note.text = goal.note
 
 	var can_buy := _refresh_upgrades()
 	_upg_button.text = "Ulepszenia (!)" if can_buy else "Ulepszenia"

@@ -53,6 +53,14 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 
 ## Historia wersji
 
+### 0.07 (w przygotowaniu)
+- Łódź trzeba naprawić. To druga budowa na wyspie, w dwóch etapach:
+  - Kadłub: Drewno 12, Kamień 4,
+  - Maszt i żagiel: Drewno 6, Liście 10.
+  - Surowce zanosi się na koniec pomostu, a łódź zmienia wygląd po każdym etapie. Karta celu, strzałka i GPS prowadzą do łodzi.
+- Efekt ukończenia budowli: gdy wyląduje ostatni klocek, szałas podskakuje, gra krótki dżingiel, lecą konfetti i pojawia się duży napis „Szałas ukończony!”. To samo dzieje się po naprawie łodzi.
+- Zoom: przybliżanie i oddalanie widoku dwoma palcami (na komputerze kółkiem myszy). Ustawienie zapamiętuje się.
+
 ### 0.06
 - Ekran startowy z tytułem Island Hut Hop. W tle kamera krąży wokół wyspy. Przyciski:
   - „Graj” przy pierwszym uruchomieniu,

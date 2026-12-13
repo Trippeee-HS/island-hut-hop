@@ -8,6 +8,9 @@ var vector := Vector2.ZERO
 var enabled := true
 var blockers := []   # przyciski/panele, na których dotyk nie uruchamia joysticka
 var _touch := -1
+var _fingers := {}       # wszystkie palce na ekranie (do gestu szczypania)
+var _pinch_dist := 0.0
+var _zoom_delta := 1.0   # mnożnik przybliżenia zebrany od ostatniego odczytu
 var _origin := Vector2.ZERO
 var _knob := Vector2.ZERO
 
@@ -23,10 +26,42 @@ func _input(event: InputEvent) -> void:
 			_touch = -1
 			vector = Vector2.ZERO
 			queue_redraw()
+		_fingers.clear()
+		_pinch_dist = 0.0
 		return
+	# kółko myszy / gest na gładziku (komputer)
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_delta *= 0.9
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_delta *= 1.1
+	if event is InputEventMagnifyGesture:
+		_zoom_delta /= maxf(event.factor, 0.01)
+	# szczypanie dwoma palcami
+	if event is InputEventScreenTouch:
+		if event.pressed and not _blocked(event.position):
+			_fingers[event.index] = event.position
+		elif not event.pressed:
+			_fingers.erase(event.index)
+		if _fingers.size() >= 2:
+			if _touch != -1:      # drugi palec: zatrzymaj joystick, zaczyna się szczypanie
+				_touch = -1
+				vector = Vector2.ZERO
+				queue_redraw()
+			_pinch_dist = _finger_spread()
+			return
+		_pinch_dist = 0.0
+	elif event is InputEventScreenDrag and _fingers.has(event.index):
+		_fingers[event.index] = event.position
+		if _fingers.size() >= 2 and _pinch_dist > 0.0:
+			var nd := _finger_spread()
+			if nd > 1.0:
+				_zoom_delta *= _pinch_dist / nd
+				_pinch_dist = nd
+			return
 	if event is InputEventScreenTouch:
 		var rect := get_viewport_rect()
-		if event.pressed and _touch == -1 and event.position.y > rect.size.y * 0.3 and not _blocked(event.position):
+		if event.pressed and _touch == -1 and _fingers.size() == 1 and event.position.y > rect.size.y * 0.3 and not _blocked(event.position):
 			_touch = event.index
 			_origin = event.position
 			_knob = _origin
@@ -42,6 +77,18 @@ func _input(event: InputEvent) -> void:
 		_knob = _origin + d
 		vector = d / RADIUS
 		queue_redraw()
+
+
+func _finger_spread() -> float:
+	var pts := _fingers.values()
+	return (pts[0] as Vector2).distance_to(pts[1])
+
+
+# Zwraca zebrany mnożnik przybliżenia i zeruje go.
+func take_zoom() -> float:
+	var z := _zoom_delta
+	_zoom_delta = 1.0
+	return z
 
 
 func _blocked(pos: Vector2) -> bool:

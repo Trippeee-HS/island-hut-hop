@@ -6,6 +6,7 @@ extends Node3D
 signal stage_completed(index: int)
 signal project_completed
 signal block_placed(pos: Vector3)
+signal build_finished   # ostatni klocek całej budowli wylądował (czas na efekt ukończenia)
 
 const Vox = preload("res://scripts/voxel.gd")
 
@@ -22,6 +23,7 @@ var _nodes := []          # klocki aktualnego etapu (najpierw jako "duchy")
 var _shown := 0
 var _queue := []          # klocki czekające na pojawienie się (po jednym, każdy z dźwiękiem)
 var _queue_cd := 0.0
+var _announce := false
 
 
 func _ready() -> void:
@@ -157,6 +159,11 @@ func _process(delta: float) -> void:
 		return
 	_queue_cd = clampf(0.16 - _queue.size() * 0.012, 0.06, 0.16)
 	var entry: Array = _queue.pop_front()
+	if _queue.is_empty() and _announce:
+		_announce = false
+		var done := create_tween()
+		done.tween_interval(0.4)
+		done.tween_callback(func(): build_finished.emit())
 	var mi: MeshInstance3D = entry[0]
 	var info: Dictionary = entry[1]
 	if not is_instance_valid(mi):
@@ -182,6 +189,10 @@ func _finish_stage() -> void:
 	_shown = 0
 	stage_completed.emit(finished)
 	if is_complete():
+		_announce = true
+		if _queue.is_empty():
+			_announce = false
+			build_finished.emit()
 		project_completed.emit()
 	else:
 		_spawn_ghosts()
