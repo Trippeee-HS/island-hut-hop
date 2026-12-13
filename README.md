@@ -59,6 +59,7 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
   - Nie klinuje się już przy płotach ani między ciasno rosnącymi drzewami.
   - Kurs na drugi brzeg strumienia trwa około 27 s zamiast ponad minuty.
 - **Naprawione: brak postępu przy kuźni.** Po odbudowie łodzi na wyspie 4 gra nie przełączała placu budowy na kuźnię, więc surowce nie trafiały na palenisko. Zapisy z tym błędem naprawiają się same po wczytaniu gry.
+- **Jasne podpowiedzi przy piecu.** Karta celu mówi, czego brakuje do sztabek (1 ruda + 1 węgiel = 1 sztabka). Przy piecu z samą rudą albo samym węglem pojawia się komunikat, czego brakuje.
 
 ### 0.13
 - **Nowa wyspa 4: Skaliste Wzgórza.** Na północy wznoszą się góry ze śnieżnymi szczytami.

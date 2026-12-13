@@ -1613,6 +1613,12 @@ func _auto_actions(delta: float) -> void:
 			hud.refresh()
 		return
 	# 1e) Przy rozpalonym piecu: wytapiaj sztabki z rudy i węgla
+	if _furnace_ready() and _near_furnace() and (inventory.ruda > 0) != (inventory.wegiel > 0) and _warned != "smelt_missing":
+		_warned = "smelt_missing"
+		if inventory.wegiel == 0:
+			hud.show_toast("Brakuje węgla! Sztabka = 1 ruda + 1 węgiel. Węgiel kopiesz z czarnych skał.")
+		else:
+			hud.show_toast("Brakuje rudy! Sztabka = 1 ruda + 1 węgiel. Ruda leży przy kopalni.")
 	if _furnace_ready() and _near_furnace() and inventory.ruda > 0 and inventory.wegiel > 0 and inventory.sztabki < cap:
 		var fz: Node3D = sites["furnace"]
 		var interval := CRAFT_INTERVAL * 1.3 * (0.8 if _smith() else 1.0)
@@ -1702,6 +1708,19 @@ func _near_furnace() -> bool:
 # Nagroda Kowala (kuźnia na wyspie 4): szybsze zbieranie na wszystkich wyspach.
 func _smith() -> bool:
 	return int(stats.get("smith", 0)) > 0
+
+
+# Podpowiedź do sztabek: czego brakuje, żeby wytopić kolejne.
+func smelt_note() -> String:
+	if inventory.sztabki > 0:
+		return "Zanieś sztabki na budowę. Każda sztabka = 1 ruda + 1 węgiel w piecu."
+	if inventory.ruda > 0 and inventory.wegiel == 0:
+		return "Brakuje węgla: wykop go z czarnych skał, potem stań przy piecu (1 ruda + 1 węgiel = 1 sztabka)."
+	if inventory.wegiel > 0 and inventory.ruda == 0:
+		return "Brakuje rudy: wykop ją przy kopalni, potem stań przy piecu (1 ruda + 1 węgiel = 1 sztabka)."
+	if inventory.ruda > 0 and inventory.wegiel > 0:
+		return "Stań przy piecu: wytopisz sztabki (1 ruda + 1 węgiel = 1 sztabka)."
+	return "Sztabki wytapiasz w piecu: 1 ruda + 1 węgiel = 1 sztabka."
 
 
 # Trzeba sztabek, nie ma ich w plecaku, ale są ruda i węgiel: prowadź do pieca.
@@ -1963,7 +1982,7 @@ func next_hint() -> String:
 		if sites[g].remaining().has("deski") and _workbench:
 			return "Stań przy warsztacie z drewnem w plecaku, a zrobisz deski."
 		if sites[g].remaining().has("sztabki"):
-			return "Stań przy piecu z rudą i węglem w plecaku, a wytopisz sztabki."
+			return smelt_note()
 		return "Zbierz surowce z karty u góry. Strzałka pokaże, dokąd je zanieść."
 	if g == "boat":
 		return "Zanieś surowce na koniec pomostu. Strzałka pokaże drogę."
@@ -1983,7 +2002,7 @@ func goal_info() -> Dictionary:
 		if st.cost.has("deski"):
 			note = "Deski zrobisz z drewna przy warsztacie stolarskim."
 		if st.cost.has("sztabki"):
-			note = "Sztabki wytopisz w piecu z rudy i węgla."
+			note = smelt_note()
 		return {"title": "%s · etap %d/%d: %s" % [bs.project_name, bs.stage + 1, bs.stages.size(), st.name],
 			"rows": rows, "note": note}
 	if g != "":
@@ -1998,7 +2017,7 @@ func goal_info() -> Dictionary:
 			else "%s: %s" % [pr.name, bs.name]
 		var snote: String = str(cfg.boat_note) if g == "boat" and cfg.has("boat_note") else pr.note
 		if bs.cost.has("sztabki") and int(ss.delivered.get("sztabki", 0)) < int(bs.cost.sztabki):
-			snote = "Sztabki wytopisz w piecu z rudy i węgla."
+			snote = smelt_note()
 		return {"title": title, "rows": rows, "note": snote}
 	return {"title": cfg.all_done[0], "rows": [], "note": cfg.all_done[1]}
 
