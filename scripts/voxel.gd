@@ -10,12 +10,15 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_back, shadows_
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform vec4 tint : source_color = vec4(1.0, 0.85, 0.25, 0.65);
 uniform bool gl_compat = false;
+uniform float occluder_gap = 0.6;
 void fragment() {
 	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec3 ndc = gl_compat ? vec3(SCREEN_UV, d) * 2.0 - 1.0 : vec3(SCREEN_UV * 2.0 - 1.0, d);
 	vec4 v = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
 	v.xyz /= v.w;
-	if (v.z < VERTEX.z + 0.15) {
+	// Zarys tylko wtedy, gdy przeszkoda jest wyraźnie przed postacią (min. ~0,6 m).
+	// Własne części postaci (ręka przed tułowiem, plecak) są bliżej niż to i nie zapalają zarysu.
+	if (v.z < VERTEX.z + occluder_gap) {
 		discard;
 	}
 	ALBEDO = tint.rgb;
