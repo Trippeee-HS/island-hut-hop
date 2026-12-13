@@ -1518,6 +1518,7 @@ func push_out_point(pp: Vector2, body_r: float, ignore: Node3D) -> Vector2:
 
 func _auto_actions(delta: float) -> void:
 	player.working = false
+	_refresh_active_site()   # cel mógł się zmienić (np. po odbudowie łodzi następna jest kuźnia)
 	# 1) Przy budowie: wkładaj surowce
 	var dx := absf(player.position.x - site.position.x)
 	var dz := absf(player.position.z - site.position.z)
@@ -1935,6 +1936,7 @@ func _small_stage_landed(id: String) -> void:
 		_confetti(_small_node(id).global_position + Vector3(0, 2, 0))
 		var done_txt: Array = cfg.boat_done if id == "boat" and cfg.has("boat_done") else SMALL_PROJECTS[id].done
 		hud.show_banner(done_txt[0], done_txt[1])
+		_refresh_active_site()
 		if id == "boat":
 			stat_flag("boat")
 		elif id == "workbench":

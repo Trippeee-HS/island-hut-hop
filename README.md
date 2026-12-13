@@ -58,6 +58,7 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
   - Sam znajduje mostek na wyspie 3 i przechodzi nim w obie strony. Wcześniej stawał przy końcu mostka w drodze powrotnej.
   - Nie klinuje się już przy płotach ani między ciasno rosnącymi drzewami.
   - Kurs na drugi brzeg strumienia trwa około 27 s zamiast ponad minuty.
+- **Naprawione: brak postępu przy kuźni.** Po odbudowie łodzi na wyspie 4 gra nie przełączała placu budowy na kuźnię, więc surowce nie trafiały na palenisko. Zapisy z tym błędem naprawiają się same po wczytaniu gry.
 
 ### 0.13
 - **Nowa wyspa 4: Skaliste Wzgórza.** Na północy wznoszą się góry ze śnieżnymi szczytami.
