@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.07** (prototyp, Faza 0: pierwsza wyspa)
+**Aktualna wersja: 0.08** (prototyp, Faza 0: pierwsza wyspa)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,9 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.08
+- Poprawka: postać nie ma już żółtych prześwitów na sobie. Żółty zarys pojawia się tylko wtedy, gdy postać jest naprawdę zasłonięta przez budynek albo drzewo.
 
 ### 0.07
 - Łódź trzeba naprawić. To druga budowa na wyspie, w dwóch etapach:

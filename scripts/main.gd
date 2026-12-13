@@ -9,7 +9,7 @@ const Player = preload("res://scripts/player.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
-const GAME_VERSION := "0.07"
+const GAME_VERSION := "0.08"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 const ISLAND_R := 11.0
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
