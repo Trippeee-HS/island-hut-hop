@@ -9,7 +9,7 @@ const Player = preload("res://scripts/player.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
-const GAME_VERSION := "0.03"
+const GAME_VERSION := "0.04"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 const ISLAND_R := 11.0
 const DELIVER_INTERVAL := 0.32    # co ile sekund postać wkłada surowiec na budowę
@@ -20,6 +20,7 @@ const SITE_POS := Vector3(0, 0, -3)
 const CAMERA_OFFSET := Vector3(0, 13, 9.5)
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
+const UPDATE_FILE := "user://update.apk"
 const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień"}
 const ITEM_NAMES_LOWER := {"drewno": "drewno", "liscie": "liście", "kamien": "kamień"}
 const ITEM_COLORS := {"drewno": Color(0.55, 0.36, 0.20), "liscie": Color(0.30, 0.62, 0.25), "kamien": Color(0.6, 0.6, 0.62)}
@@ -936,6 +937,8 @@ func _notification(what: int) -> void:
 # ---------- Sprawdzanie nowej wersji (GitHub) ----------
 
 func _check_for_update() -> void:
+	if FileAccess.file_exists(UPDATE_FILE):
+		DirAccess.remove_absolute(UPDATE_FILE)   # sprzątanie po poprzedniej aktualizacji
 	if OS.has_feature("editor") or DisplayServer.get_name() == "headless":
 		return
 	var req := HTTPRequest.new()
@@ -950,8 +953,80 @@ func _check_for_update() -> void:
 			return
 		var tag := str(data.get("tag_name", "")).trim_prefix("v")
 		if _version_newer(tag, GAME_VERSION):
-			hud.show_update(tag, str(data.get("html_url", ""))))
+			var apk_url := ""
+			var apk_size := 0
+			for a in data.get("assets", []):
+				if str(a.get("name", "")).ends_with(".apk"):
+					apk_url = str(a.get("browser_download_url", ""))
+					apk_size = int(a.get("size", 0))
+			_update_info = {"version": tag, "page": str(data.get("html_url", "")), "apk": apk_url, "size": apk_size}
+			hud.show_update(tag))
 	req.request(UPDATE_URL, ["User-Agent: IslandHutHop", "Accept: application/vnd.github+json"])
+
+
+# ---------- Wbudowana aktualizacja: pobranie APK i otwarcie instalatora Androida ----------
+
+var _update_info := {}
+var _download: HTTPRequest
+
+
+func start_update() -> void:
+	if _update_info.is_empty():
+		return
+	save_game()
+	save_settings()
+	if not OS.has_feature("android") or _update_info.apk == "":
+		OS.shell_open(_update_info.page)   # na komputerze: strona wydania
+		return
+	if _download:
+		return
+	_download = HTTPRequest.new()
+	_download.process_mode = Node.PROCESS_MODE_ALWAYS
+	_download.use_threads = true
+	_download.download_file = UPDATE_FILE
+	_download.max_redirects = 10
+	add_child(_download)
+	_download.request_completed.connect(_on_update_downloaded)
+	var err := _download.request(_update_info.apk, ["User-Agent: IslandHutHop"])
+	if err != OK:
+		_update_failed("Nie udało się rozpocząć pobierania.")
+
+
+func update_progress() -> float:
+	if _download == null:
+		return -1.0
+	var total: int = _update_info.size if _update_info.size > 0 else _download.get_body_size()
+	return clampf(float(_download.get_downloaded_bytes()) / maxf(total, 1), 0.0, 1.0)
+
+
+func _on_update_downloaded(result: int, code: int, _headers, _body) -> void:
+	_download.queue_free()
+	_download = null
+	var f := FileAccess.open(UPDATE_FILE, FileAccess.READ)
+	var size := f.get_length() if f else 0
+	if f:
+		f.close()
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or size == 0 \
+			or (_update_info.size > 0 and size != _update_info.size):
+		_update_failed("Pobieranie się nie udało (kod %d)." % code)
+		return
+	hud.update_downloaded()
+	install_update()
+
+
+func install_update() -> void:
+	# Ścieżka zaczynająca się od "/" otwiera plik przez FileProvider w instalatorze Androida.
+	var err := OS.shell_open(ProjectSettings.globalize_path(UPDATE_FILE))
+	if err != OK:
+		_update_failed("Nie udało się otworzyć instalatora.")
+
+
+func _update_failed(msg: String) -> void:
+	hud.update_failed(msg)
+
+
+func open_update_page() -> void:
+	OS.shell_open(_update_info.apk if _update_info.apk != "" else _update_info.page)
 
 
 static func _version_newer(a: String, b: String) -> bool:

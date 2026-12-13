@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Island Hut Hop"
-config/version="0.03"
+config/version="0.04"
 config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")

@@ -460,11 +460,25 @@ func _update_input_lock() -> void:
 # ---------- Nowa wersja ----------
 
 var _update_button: Button
-var _update_url := ""
+var _update_panel: PanelContainer
+var _update_title: Label
+var _update_text: Label
+var _update_bar: ProgressBar
+var _update_go: Button
+var _update_later: Button
+var _update_state := "idle"   # idle, downloading, ready, failed
+
+
+func _process(_delta: float) -> void:
+	if _update_state == "downloading":
+		var p: float = main.update_progress()
+		if p >= 0.0:
+			_update_bar.value = p
+			_update_text.text = "Pobieranie… %d%%" % int(p * 100)
 
 
 func _build_update_button() -> void:
-	_update_button = _button("Nowa wersja", func(): OS.shell_open(_update_url), 70)
+	_update_button = _button("Nowa wersja", func(): _open_update_panel(), 70)
 	_update_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_update_button.offset_left = -330
 	_update_button.offset_right = -24
@@ -475,12 +489,93 @@ func _build_update_button() -> void:
 	_update_button.visible = false
 	ui.add_child(_update_button)
 
+	_update_panel = _center_panel(620, 560)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 18)
+	_update_panel.add_child(col)
+	_update_title = _label(38)
+	_update_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_update_title)
+	_update_text = _label(26)
+	_update_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_update_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_update_text)
+	_update_bar = _bar(22)
+	_update_bar.visible = false
+	col.add_child(_update_bar)
+	_update_bar.add_theme_stylebox_override("fill", _bar_styles["ok"])
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+	_update_go = _button("Aktualizuj", _on_update_go)
+	_update_go.add_theme_stylebox_override("normal", _box(Color(0.25, 0.70, 0.35), 16, 10))
+	col.add_child(_update_go)
+	_update_later = _button("Później", func():
+		_update_panel.visible = false
+		_update_input())
+	col.add_child(_update_later)
 
-func show_update(version: String, url: String) -> void:
-	_update_url = url
-	_update_button.text = "Pobierz wersję %s" % version
-	_update_button.visible = url != ""
+
+func show_update(version: String) -> void:
+	_update_title.text = "Nowa wersja %s" % version
+	_update_button.text = "Aktualizuj do %s" % version
+	_update_button.visible = true
+	_set_update_state("idle")
 	show_toast("Dostępna nowa wersja %s!" % version)
+
+
+func _open_update_panel() -> void:
+	_update_panel.visible = true
+	_toast_panel.modulate.a = 0.0
+	_update_input()
+
+
+func _update_input() -> void:
+	joystick.enabled = not (_update_panel.visible or menu_open() or _upg_panel.visible or _fade.visible)
+	if not joystick.blockers.has(_update_panel):
+		joystick.blockers.append(_update_panel)
+
+
+func _on_update_go() -> void:
+	match _update_state:
+		"idle", "failed":
+			_set_update_state("downloading")
+			main.start_update()
+		"ready":
+			main.install_update()
+
+
+func _set_update_state(state: String) -> void:
+	_update_state = state
+	_update_bar.visible = state == "downloading" or state == "ready"
+	_update_go.disabled = state == "downloading"
+	match state:
+		"idle":
+			_update_text.text = "Gra pobierze nową wersję i otworzy instalator. Dotknij „Zaktualizuj”, gdy Android zapyta. Postęp gry zostanie zachowany."
+			_update_go.text = "Aktualizuj"
+			_update_bar.value = 0.0
+		"downloading":
+			_update_text.text = "Pobieranie…"
+			_update_go.text = "Pobieranie…"
+		"ready":
+			_update_bar.value = 1.0
+			_update_text.text = "Pobrano. Jeśli Android poprosił o zgodę na instalowanie z tej gry, włącz ją, wróć tutaj i dotknij „Zainstaluj”."
+			_update_go.text = "Zainstaluj"
+
+
+func update_downloaded() -> void:
+	_set_update_state("ready")
+
+
+func update_failed(msg: String) -> void:
+	_set_update_state("idle")
+	_update_state = "failed"
+	_update_text.text = msg + " Spróbuj ponownie albo pobierz plik ze strony wydania."
+	_update_go.text = "Spróbuj ponownie"
+	if _update_later.text == "Później":
+		var web := _button("Pobierz przez przeglądarkę", func(): main.open_update_page())
+		_update_later.get_parent().add_child(web)
+		_update_later.get_parent().move_child(web, _update_later.get_index())
 
 
 # ---------- Podróż ----------

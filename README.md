@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.03** (prototyp, Faza 0: pierwsza wyspa)
+**Aktualna wersja: 0.04** (prototyp, Faza 0: pierwsza wyspa)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -12,7 +12,7 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
    - Android poprosi o zgodę na instalowanie aplikacji z Obtainium. Zgódź się.
 4. Gotowe. Gdy pojawi się nowa wersja, Obtainium ją pobierze i zainstaluje. W razie potrzeby pokaże powiadomienie z jednym przyciskiem.
 
-Możesz też pobrać plik APK ręcznie z zakładki **Releases**. Gra sama sprawdza też przy starcie, czy jest nowa wersja, i pokazuje przycisk „Pobierz wersję …”.
+**Bez Obtainium:** pobierz plik APK z zakładki **Releases** i zainstaluj go. Od wersji 0.04 gra sama sprawdza przy starcie, czy jest nowa wersja. Przycisk „Aktualizuj do …” pobiera ją i otwiera instalator, a Ty potwierdzasz jednym dotknięciem.
 
 ## Jak grać
 
@@ -52,6 +52,11 @@ Możesz też pobrać plik APK ręcznie z zakładki **Releases**. Gra sama sprawd
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.04
+- Wbudowana aktualizacja bez dodatkowych aplikacji. Gdy jest nowa wersja, dotknij „Aktualizuj do …”. Gra pobierze plik z paskiem postępu i otworzy instalator Androida, a Ty potwierdzasz jednym dotknięciem.
+  - Przy pierwszej aktualizacji Android poprosi o zgodę na instalowanie aplikacji z tej gry.
+  - Jeśli coś pójdzie nie tak, jest przycisk „Pobierz przez przeglądarkę”.
 
 ### 0.03
 - Nowa nazwa gry: **Island Hut Hop**. Pierwszy gotowy plik APK z automatycznymi aktualizacjami przez Obtainium.
