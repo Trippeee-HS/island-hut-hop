@@ -15,6 +15,7 @@ var respawn_time := 25.0
 var radius := 0.8
 var bar_height := 1.6
 var yield_amount := 1        # ile surowca daje jedno uderzenie (wielki dąb: 4)
+var locked := false        # złoże czeka na kopalnię (niewidoczne, nie da się zbierać)
 var slow := 1.0              # mnożnik czasu uderzenia (wielki dąb: wolniej)
 var canopy := Vector2(3.5, 1.35)   # korona drzewa: wysokość środka i promień (do sprawdzania zasłaniania)
 
@@ -54,7 +55,13 @@ func init_bar(camera_basis: Basis) -> void:
 
 
 func is_available() -> bool:
-	return hp > 0
+	return hp > 0 and not locked
+
+
+# Złoże zakryte do czasu zbudowania kopalni.
+func set_locked(v: bool) -> void:
+	locked = v
+	visible = not v
 
 
 func hit() -> String:

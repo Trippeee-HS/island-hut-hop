@@ -68,12 +68,45 @@ const ISLANDS := {
 		"items": ["drewno", "liscie", "kamien", "grzyby", "ziola", "zywica"],
 		"site_done": ["Chata zielarki ukończona!", "Zielarka zamieszkała w lesie."],
 		"all_done": ["Grzybowy Las ukończony!", "Nagroda: Zielarka sprawia, że surowce na tej wyspie odrastają 2× szybciej."],
-		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 4 wkrótce.",
+		"next_hint": "Wejdź na pomost i popłyń na wyspę 4: Skaliste Wzgórza.",
+	},
+	4: {
+		"name": "Skaliste Wzgórza",
+		"seed": 4242,
+		"radius": 25.0,
+		"coast": [2.2, 5, 1.1],
+		"sand_band": 1.2,
+		"grass": [Color(0.46, 0.55, 0.28), Color(0.40, 0.50, 0.25)],
+		"pier_dir": Vector2(-0.35, 0.94),
+		# góry na północy: [środek, promień, wysokość w klockach]; nie da się po nich chodzić
+		"peaks": [[Vector2(-9, -19), 6.5, 7], [Vector2(4, -21), 6.0, 8], [Vector2(14, -15), 5.0, 6], [Vector2(-18, -10), 4.5, 5]],
+		# skały w morzu przy pomoście: przy pierwszym przypłynięciu łódź się o nie rozbija
+		"reef": true,
+		"flowers": 0.02,
+		"sites": [
+			{"id": "mine", "project": "mine", "pos": Vector3(-8, 0, -10)},
+			{"id": "furnace", "project": "furnace", "pos": Vector3(3, 0, -6)},
+			{"id": "forge", "project": "forge", "pos": Vector3(11, 0, 2)},
+			{"id": "house", "project": "stone_house", "pos": Vector3(-7, 0, 5)},
+		],
+		"goals": ["mine", "furnace", "boat", "forge", "house"],
+		"boat_stages": [
+			{"name": "Nowy kadłub", "cost": {"drewno": 20, "kamien": 4}},
+			{"name": "Żelazne okucia i żagiel", "cost": {"sztabki": 6, "liscie": 12, "drewno": 6}}],
+		"boat_note": "Odbuduj łódź na końcu pomostu. Okucia zrobisz ze sztabek z pieca.",
+		"boat_done": ["Łódź odbudowana!", "Jest mocniejsza niż kiedyś. Teraz kuźnia."],
+		# trzeci element "mine" = złoża rudy przy kopalni, odsłaniane dopiero po jej zbudowaniu
+		"resources": [["big_rock", 3, ""], ["ore", 8, "mine"], ["coal", 8, ""], ["big_tree", 2, ""],
+			["tree", 16, ""], ["rock", 12, ""], ["bush", 8, ""]],
+		"items": ["drewno", "liscie", "kamien", "ruda", "wegiel", "sztabki"],
+		"site_done": ["Kamienny dom ukończony!", "Skaliste Wzgórza zdobyte."],
+		"all_done": ["Skaliste Wzgórza ukończone!", "Nagroda Kowala: zbierasz o 20% szybciej na wszystkich wyspach."],
+		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 5 wkrótce.",
 	},
 }
 
 # Wyspy, które pokazujemy jako „wkrótce” na mapie rejsów.
-const COMING := {4: "Skaliste Wzgórza"}
+const COMING := {5: "Rzeczne Mokradła"}
 
 
 static func get_island(id: int) -> Dictionary:

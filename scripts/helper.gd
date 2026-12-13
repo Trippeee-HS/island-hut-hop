@@ -13,6 +13,12 @@ var carry := {}              # surowiec -> ilość niesiona do skrzynki
 var _cd := 0.0
 var _t := 0.0
 var _wait := 0.0
+var _detour := 0.0          # czas obchodzenia przeszkody
+var _detour_dir := Vector2.ZERO
+var _stuck_t := 0.0
+var _best_dist := INF
+var _stuck_flip := false
+var _last_goal := Vector2.INF
 var _body: Node3D
 var _arm: Node3D
 var _carry_cube: MeshInstance3D
@@ -143,10 +149,49 @@ func _walk_to(goal: Vector3, stop: float, delta: float) -> bool:
 	var to := Vector2(goal.x - position.x, goal.z - position.z)
 	if to.length() <= stop:
 		return false
-	var step := to.normalized() * SPEED * delta
-	var np := Vector2(position.x + step.x, position.z + step.y)
-	np = main.push_out_point(np, 0.3, target)
-	if main.is_land(Vector3(np.x, 0, np.y)):
-		position = Vector3(np.x, 0, np.y)
-	_face(Vector3(goal.x, 0, goal.z))
+	if Vector2(goal.x, goal.z).distance_to(_last_goal) > 0.5:
+		_last_goal = Vector2(goal.x, goal.z)
+		_best_dist = INF
+		_stuck_t = 0.0
+		_detour = 0.0
+	var pos := Vector2(position.x, position.z)
+	var fwd := to.normalized()
+	var dir := fwd
+	if _detour > 0.0:
+		# obchodzenie przeszkody: głównie bokiem, trochę do przodu
+		_detour -= delta
+		dir = (_detour_dir * 0.8 + fwd * 0.2).normalized()
+	var np := _try_step(pos, dir, delta)
+	var progress := (np - pos).dot(fwd)
+	if _detour <= 0.0 and progress < SPEED * delta * 0.3:
+		# zablokowany (budowla, skała, brzeg): wybierz bok, z którego da się iść
+		var side := Vector2(-fwd.y, fwd.x)
+		var a1 := _try_step(pos, side, 0.4)
+		var a2 := _try_step(pos, -side, 0.4)
+		_detour_dir = side if a1.distance_to(pos) >= a2.distance_to(pos) else -side
+		if _stuck_flip:
+			_detour_dir = -_detour_dir
+		_detour = 1.6
+		np = _try_step(pos, (_detour_dir * 0.8 + fwd * 0.2).normalized(), delta)
+	# długo bez postępu: spróbuj z drugiej strony
+	var dist := to.length()
+	if dist < _best_dist - 0.3:
+		_best_dist = dist
+		_stuck_t = 0.0
+	else:
+		_stuck_t += delta
+		if _stuck_t > 5.0:
+			_stuck_t = 0.0
+			_best_dist = dist
+			_stuck_flip = not _stuck_flip
+			_detour = 0.0
+	position = Vector3(np.x, 0, np.y)
+	_face(Vector3(position.x + (np.x - pos.x) * 10.0, 0, position.z + (np.y - pos.y) * 10.0) if np.distance_to(pos) > 0.001 else Vector3(goal.x, 0, goal.z))
 	return false
+
+
+func _try_step(pos: Vector2, dir: Vector2, dt: float) -> Vector2:
+	var np: Vector2 = main.push_out_point(pos + dir * SPEED * dt, 0.3, target)
+	if not main.is_land(Vector3(np.x, 0, np.y)):
+		return pos
+	return np

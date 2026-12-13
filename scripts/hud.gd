@@ -3,7 +3,7 @@
 extends CanvasLayer
 
 const Joystick = preload("res://scripts/joystick.gd")
-const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica"]
+const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki"]
 
 var main: Node
 var joystick: Control

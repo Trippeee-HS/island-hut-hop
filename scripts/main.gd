@@ -44,6 +44,11 @@ const ACHIEVEMENTS := [
 	{"id": "bridge", "name": "Budowniczy mostów", "desc": "Zbuduj mostek nad strumieniem.", "stat": "bridge", "goal": 1},
 	{"id": "herbalist", "name": "Przyjaciel Zielarki", "desc": "Ukończ chatę zielarki.", "stat": "herb_hut", "goal": 1},
 	{"id": "mushrooms", "name": "Grzybiarz", "desc": "Zbierz 60 grzybów.", "stat": "got_grzyby", "goal": 60},
+	# wyspa 4
+	{"id": "shipwreck", "name": "Rozbitek", "desc": "Dopłyń (jakoś) do Skalistych Wzgórz.", "stat": "visit4", "goal": 1},
+	{"id": "miner", "name": "Górnik", "desc": "Wydobądź 40 rudy żelaza.", "stat": "got_ruda", "goal": 40},
+	{"id": "smelter", "name": "Hutnik", "desc": "Wytop 30 sztabek żelaza.", "stat": "ingots", "goal": 30},
+	{"id": "smith", "name": "Uczeń kowala", "desc": "Zbuduj kuźnię.", "stat": "smith", "goal": 1},
 	{"id": "walker", "name": "Wędrowiec", "desc": "Przejdź 5 km.", "stat": "walked", "goal": 5000},
 	# ulepszenia
 	{"id": "upgrader", "name": "Złota rączka", "desc": "Kup 5 ulepszeń.", "stat": "upgrades", "goal": 5},
@@ -58,7 +63,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.12"
+const GAME_VERSION := "0.13"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -70,18 +75,19 @@ const CAMERA_OFFSET := Vector3(0, 13, 9.5)
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
 const UPDATE_FILE := "user://update.apk"
-const ALL_ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica"]
+const ALL_ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki"]
 const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski",
-	"grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica"}
+	"grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki"}
 const ITEM_NAMES_LOWER := {"drewno": "drewno", "liscie": "liście", "kamien": "kamień", "glina": "glinę", "len": "len", "deski": "deski",
-	"grzyby": "grzyby", "ziola": "zioła", "zywica": "żywicę"}
+	"grzyby": "grzyby", "ziola": "zioła", "zywica": "żywicę", "ruda": "rudę", "wegiel": "węgiel", "sztabki": "sztabki"}
 const ITEM_COLORS := {"drewno": Color(0.55, 0.36, 0.20), "liscie": Color(0.30, 0.62, 0.25), "kamien": Color(0.6, 0.6, 0.62),
 	"glina": Color(0.74, 0.46, 0.32), "len": Color(0.86, 0.82, 0.62), "deski": Color(0.80, 0.60, 0.38),
-	"grzyby": Color(0.80, 0.25, 0.22), "ziola": Color(0.62, 0.42, 0.75), "zywica": Color(0.95, 0.62, 0.15)}
+	"grzyby": Color(0.80, 0.25, 0.22), "ziola": Color(0.62, 0.42, 0.75), "zywica": Color(0.95, 0.62, 0.15),
+	"ruda": Color(0.66, 0.40, 0.28), "wegiel": Color(0.16, 0.16, 0.18), "sztabki": Color(0.72, 0.74, 0.80)}
 const HIT_SOUNDS := {"drewno": "chop", "liscie": "leaves", "kamien": "stone", "glina": "dig", "len": "leaves",
-	"grzyby": "leaves", "ziola": "leaves", "zywica": "chop"}
+	"grzyby": "leaves", "ziola": "leaves", "zywica": "chop", "ruda": "stone", "wegiel": "stone"}
 const TOOLS := {"drewno": "axe", "liscie": "knife", "kamien": "pickaxe", "glina": "shovel", "len": "knife",
-	"grzyby": "knife", "ziola": "knife", "zywica": "knife"}
+	"grzyby": "knife", "ziola": "knife", "zywica": "knife", "ruda": "pickaxe", "wegiel": "pickaxe"}
 const CRAFT_INTERVAL := 0.9       # co ile sekund warsztat robi 1 deskę z 1 drewna (ze Stolarzem 2x szybciej)
 # Małe projekty: naprawa łodzi (wyspa 1) i warsztat stolarski (wyspa 2).
 # Surowce zanosi się w ich miejsce; wygląd zmienia się po każdym etapie.
@@ -159,7 +165,7 @@ void fragment() {
 }
 """
 
-var inventory := {"drewno": 0, "liscie": 0, "kamien": 0, "glina": 0, "len": 0, "deski": 0, "grzyby": 0, "ziola": 0, "zywica": 0}
+var inventory := {"drewno": 0, "liscie": 0, "kamien": 0, "glina": 0, "len": 0, "deski": 0, "grzyby": 0, "ziola": 0, "zywica": 0, "ruda": 0, "wegiel": 0, "sztabki": 0}
 var levels := {"plecak": 0, "narzedzia": 0, "buty": 0, "pletwy": 0, "pomocnik": 0}
 var settings := {"sound": 0.8, "music": 0.5, "fps": 60, "zoom": 1.0}
 var boat_repaired := false
@@ -177,6 +183,8 @@ var _npc: Node3D
 var _craft_cd := 0.0
 var _gps_site := false
 var _giant_mushrooms := []
+var _rock := {}                 # komórki gór (nie da się po nich chodzić)
+var _mine_nodes := []          # złoża rudy odsłaniane po zbudowaniu kopalni
 var _helper: Node3D
 var _chest: Node3D
 var _chest_label: Label3D
@@ -292,7 +300,7 @@ func _ready() -> void:
 	var had_save := FileAccess.file_exists(SAVE_PATH)
 	_load_game(data)
 	_apply_upgrades()
-	_set_boat(small_state("boat").stage if island == 1 else 2)
+	_set_boat(small_state("boat").stage if cfg.goals.has("boat") else 2)
 	if _workbench:
 		_set_workbench(small_state("workbench").stage)
 	_refresh_active_site()
@@ -302,6 +310,12 @@ func _ready() -> void:
 		_open_bridge()
 	if island == 3 and sites["hut"].is_complete():
 		_spawn_npc(false)
+	if sites.has("mine") and sites["mine"].is_complete():
+		_unlock_mine(false)
+	if sites.has("forge") and sites["forge"].is_complete():
+		_spawn_npc(false)
+	if cfg.get("reef", false):
+		_make_reef()
 	zoom = clampf(float(settings.zoom), ZOOM_MIN, ZOOM_MAX)
 	_make_gps()
 	_cam_follow_basis = camera.global_transform.basis
@@ -313,12 +327,19 @@ func _ready() -> void:
 		player.position = _pier_end
 		player.rotation.y = atan2(-_pier_dir.x, -_pier_dir.y)
 		camera.position = Vector3(player.position.x, 0, player.position.z) + CAMERA_OFFSET
+		var wreck: bool = cfg.get("reef", false) and not visited.has(island) and not small_done("boat")
+		_traveling = wreck    # bez podpowiedzi w trakcie rozbicia
 		begin_play(false)
 		if island == 2:
 			stat_flag("visit2")
 		if island == 3:
 			stat_flag("visit3")
-		if not visited.has(island):
+		if island == 4 and not wreck:
+			stat_flag("visit4")
+		if wreck:
+			visited.append(island)
+			_play_shipwreck()
+		elif not visited.has(island):
 			visited.append(island)
 			hud.show_banner(cfg.name, "Nowa wyspa! " + goal_info().note)
 			sfx.play("fanfare", 0.0, 0.7)
@@ -342,7 +363,8 @@ func begin_play(animate := true) -> void:
 		_cam_from = camera.global_transform
 		_cam_blend = 0.0
 		create_tween().tween_property(self, "_cam_blend", 1.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	hud.show_toast(next_hint())
+	if not _traveling:
+		hud.show_toast(next_hint())
 
 
 func _title_camera() -> void:
@@ -387,11 +409,28 @@ func _make_island() -> void:
 	var sp0: Vector3 = site_defs()[0].pos
 	var path_a := Vector2(sp0.x, sp0.z + 3.5)
 	var path_b: Vector2 = (cfg.pier_dir as Vector2).normalized() * (ISLAND_R - 1.0)
-	for x in range(-27, 28):
-		for z in range(-27, 28):
+	var peaks: Array = cfg.get("peaks", [])
+	for x in range(-30, 31):
+		for z in range(-30, 31):
 			var v := Vector2(x, z)
 			var d := v.length() + _rng.randf_range(-0.7, 0.7) - float(coast[0]) * sin(int(coast[1]) * atan2(z, x) + float(coast[2]))
 			if d > ISLAND_R:
+				continue
+			var ph := 0
+			for pk in peaks:
+				var pd: float = v.distance_to(pk[0]) + _rng.randf_range(-0.4, 0.4)
+				if pd < float(pk[1]):
+					ph = maxi(ph, ceili(float(pk[2]) * pow(1.0 - pd / float(pk[1]), 0.7)))
+			if ph > 0:
+				# góra: słupek kamiennych klocków, na szczytach śnieg
+				for k in range(-1, ph):
+					var c: Color = [Color(0.55, 0.55, 0.57), Color(0.48, 0.48, 0.51), Color(0.60, 0.58, 0.55)][_rng.randi() % 3]
+					if k == ph - 1 and ph >= 6:
+						c = Color(0.95, 0.96, 0.98)
+					elif k == ph - 1 and ph <= 2:
+						c = Color(0.50, 0.56, 0.32)
+					cells.append([Vector3(x, -0.5 + k, z), c])
+				_rock[Vector2i(x, z)] = true
 				continue
 			if _in_stream(Vector3(x, 0, z)):
 				cells.append([Vector3(x, -1.7, z), Color(0.40, 0.45, 0.38)])
@@ -561,14 +600,27 @@ func _spawn_npc(animate: bool) -> void:
 		return
 	_npc = Node3D.new()
 	var herbalist := island == 3
-	_npc.position = (sites["hut"].position + Vector3(2.6, 0, 3.4)) if herbalist else _wb_pos + Vector3(-1.4, 0, 1.0)
+	var smith := island == 4
+	if smith:
+		_npc.position = sites["forge"].position + Vector3(-1.0, 0, 3.3)
+	else:
+		_npc.position = (sites["hut"].position + Vector3(2.6, 0, 3.4)) if herbalist else _wb_pos + Vector3(-1.4, 0, 1.0)
 	_npc.rotation.y = 0.8
 	add_child(_npc)
 	var skin := Color(0.95, 0.76, 0.6)
 	var legs := Color(0.3, 0.3, 0.38)
 	_npc.add_child(Vox.cube(legs, Vector3(-0.13, 0.28, 0), Vector3(0.22, 0.56, 0.24)))
 	_npc.add_child(Vox.cube(legs, Vector3(0.13, 0.28, 0), Vector3(0.22, 0.56, 0.24)))
-	if herbalist:
+	if smith:
+		# Kowal: szara koszula, skórzany fartuch, czarna broda, młot
+		_npc.add_child(Vox.cube(Color(0.50, 0.50, 0.54), Vector3(0, 0.86, 0), Vector3(0.64, 0.62, 0.38)))
+		_npc.add_child(Vox.cube(Color(0.36, 0.22, 0.13), Vector3(0, 0.72, 0.2), Vector3(0.56, 0.6, 0.04)))
+		_npc.add_child(Vox.cube(skin.darkened(0.08), Vector3(0, 1.42, 0), Vector3(0.48, 0.48, 0.48)))
+		_npc.add_child(Vox.cube(Color(0.12, 0.10, 0.10), Vector3(0, 1.26, 0.2), Vector3(0.44, 0.26, 0.12)))
+		_npc.add_child(Vox.cube(Color(0.12, 0.10, 0.10), Vector3(0, 1.68, -0.02), Vector3(0.5, 0.1, 0.5)))
+		_npc.add_child(Vox.cube(Color(0.40, 0.27, 0.15), Vector3(0.42, 0.75, 0.1), Vector3(0.08, 0.6, 0.08)))
+		_npc.add_child(Vox.cube(Color(0.40, 0.42, 0.46), Vector3(0.42, 1.08, 0.1), Vector3(0.22, 0.16, 0.3)))
+	elif herbalist:
 		# Zielarka: fioletowa suknia, zielony kaptur, koszyk z ziołami
 		_npc.add_child(Vox.cube(Color(0.48, 0.30, 0.58), Vector3(0, 0.75, 0), Vector3(0.66, 0.9, 0.46)))
 		_npc.add_child(Vox.cube(skin, Vector3(0, 1.42, 0), Vector3(0.46, 0.46, 0.46)))
@@ -585,7 +637,7 @@ func _spawn_npc(animate: bool) -> void:
 	for ex in [-0.1, 0.1]:
 		_npc.add_child(Vox.cube(Color(0.1, 0.1, 0.1), Vector3(ex, 1.48, 0.245), Vector3(0.08, 0.08, 0.02)))
 	var tag := Label3D.new()
-	tag.text = "Zielarka" if herbalist else "Stolarz"
+	tag.text = "Kowal" if smith else ("Zielarka" if herbalist else "Stolarz")
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.font_size = 40
 	tag.pixel_size = 0.013
@@ -622,7 +674,9 @@ func _make_resources() -> void:
 				continue
 			if _near_any_site(Vector3(p.x, 0, p.y), 1.8):
 				continue
-			if entry.size() > 2 and entry[2] != "" and cfg.has("stream"):
+			if entry.size() > 2 and entry[2] == "mine" and (not sites.has("mine") or p.distance_to(Vector2(sites.mine.position.x, sites.mine.position.z)) > 9.0):
+				continue
+			if entry.size() > 2 and entry[2] != "" and entry[2] != "mine" and cfg.has("stream"):
 				var north := _north_of_stream(Vector3(p.x, 0, p.y))
 				if (entry[2] == "north") != north:
 					continue
@@ -647,6 +701,10 @@ func _make_resources() -> void:
 			taken.append(p)
 			placed += 1
 			_spawn_resource(entry[0], Vector3(p.x, 0, p.y))
+			if entry.size() > 2 and entry[2] == "mine":
+				var mn: Node3D = resources[-1]
+				mn.set_locked(true)
+				_mine_nodes.append(mn)
 		if placed < entry[1]:
 			push_warning("Za mało miejsca na %s: %d/%d" % [entry[0], placed, entry[1]])
 	_make_sea_plants(taken)
@@ -688,6 +746,13 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			if on_sand and island == 1:
 				_build_palm(visual)
 				node.setup("drewno", 4, visual, 0.6, Color(0.62, 0.48, 0.30), 1.3)
+			elif island == 4:
+				if _rng.randf() < 0.6:
+					_build_spruce(visual)
+					node.setup("drewno", 4, visual, 0.7, Color(0.45, 0.30, 0.18), 1.3)
+				else:
+					_build_oak(visual)
+					node.setup("drewno", 4, visual, 0.7, Color(0.48, 0.32, 0.18), 1.3)
 			elif island == 3:
 				if _rng.randf() < 0.55:
 					_build_spruce(visual)
@@ -719,17 +784,32 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			for berry in [Vector3(0.45, 0.6, 0.45), Vector3(-0.4, 0.75, 0.3), Vector3(0.2, 1.15, 0.2)]:
 				visual.add_child(Vox.cube(Color(0.85, 0.2, 0.25), berry, Vector3(0.18, 0.18, 0.18)))
 			node.setup("liscie", 3, visual, 0.7, Color(0.35, 0.28, 0.16), 1.7)
+		"ore":
+			# złoże rudy żelaza: skała z rdzawymi żyłami (kilof)
+			visual.add_child(Vox.cube(Color(0.50, 0.48, 0.47), Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 1.1)))
+			visual.add_child(Vox.cube(Color(0.44, 0.42, 0.42), Vector3(-0.2, 1.15, 0.1), Vector3(0.7, 0.4, 0.7)))
+			for d in [Vector3(0.61, 0.5, 0.1), Vector3(-0.3, 0.7, 0.56), Vector3(0.2, 0.3, 0.56), Vector3(0.0, 1.36, 0.0)]:
+				visual.add_child(Vox.cube(Color(0.72, 0.40, 0.24), d, Vector3(0.24, 0.2, 0.24)))
+			node.setup("ruda", 4, visual, 0.8, Color(0.45, 0.42, 0.40), 1.9)
+		"coal":
+			# złoże węgla: niska ciemna skała z czarnymi grudami (kilof)
+			visual.add_child(Vox.cube(Color(0.40, 0.40, 0.42), Vector3(0, 0.4, 0), Vector3(1.2, 0.8, 1.0)))
+			for d in [Vector3(0.3, 0.85, 0.2), Vector3(-0.35, 0.6, 0.5), Vector3(0.5, 0.5, -0.3), Vector3(-0.2, 0.9, -0.2)]:
+				visual.add_child(Vox.cube(Color(0.10, 0.10, 0.12), d, Vector3(0.3, 0.26, 0.3)))
+			node.setup("wegiel", 4, visual, 0.8, Color(0.30, 0.30, 0.32), 1.7)
 		"resin_pine":
-			# stara sosna z bursztynowymi kroplami żywicy (nóż)
-			visual.add_child(Vox.cube(Color(0.48, 0.30, 0.18), Vector3(0, 1.4, 0), Vector3(0.6, 2.8, 0.6)))
-			for d in [Vector3(0.31, 1.2, 0.0), Vector3(-0.1, 1.8, 0.31), Vector3(0.0, 0.8, -0.31)]:
-				visual.add_child(Vox.cube(Color(0.98, 0.65, 0.12), d, Vector3(0.14, 0.2, 0.14)))
-			var pg := Color(0.18, 0.40, 0.22, 0.85)
-			for i in 3:
-				var w := 2.2 - i * 0.6
-				visual.add_child(Vox.cube(pg, Vector3(0, 3.0 + i * 0.8, 0), Vector3(w, 0.7, w)))
-			node.setup("zywica", 4, visual, 0.7, Color(0.42, 0.28, 0.16), 1.4)
-			node.canopy = Vector2(3.6, 1.2)
+			# stary, złamany pień bez korony, oblany bursztynową żywicą, z wiaderkiem (nóż)
+			var bark := Color(0.36, 0.30, 0.26)
+			var amber := Color(1.0, 0.62, 0.10)
+			visual.add_child(Vox.cube(bark, Vector3(0, 0.9, 0), Vector3(0.9, 1.8, 0.9)))
+			visual.add_child(Vox.cube(bark.darkened(0.15), Vector3(0.2, 1.95, 0.15), Vector3(0.4, 0.3, 0.4)))   # poszarpany wierzch
+			visual.add_child(Vox.cube(bark.darkened(0.15), Vector3(-0.25, 1.9, -0.2), Vector3(0.3, 0.2, 0.3)))
+			for d in [Vector3(0.46, 1.3, 0.1), Vector3(-0.1, 1.0, 0.46), Vector3(0.2, 0.55, 0.46), Vector3(-0.46, 1.5, -0.1), Vector3(0.0, 1.75, 0.46)]:
+				visual.add_child(Vox.cube(amber, d, Vector3(0.24, 0.34, 0.24)))
+			visual.add_child(Vox.cube(amber.lightened(0.2), Vector3(0.0, 1.45, 0.47), Vector3(0.14, 0.5, 0.1)))   # spływająca strużka
+			visual.add_child(Vox.cube(Color(0.55, 0.40, 0.25), Vector3(0.75, 0.2, 0.55), Vector3(0.36, 0.4, 0.36)))   # wiaderko
+			visual.add_child(Vox.cube(amber, Vector3(0.75, 0.38, 0.55), Vector3(0.28, 0.06, 0.28)))
+			node.setup("zywica", 4, visual, 0.7, Color(0.36, 0.30, 0.26), 2.4)
 		"mushroom":
 			# kępa grzybów (nóż)
 			for i in 4:
@@ -740,11 +820,13 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 				visual.add_child(Vox.cube(cap, o + Vector3(0, h + 0.06, 0), Vector3(0.42, 0.14, 0.42)))
 			node.setup("grzyby", 3, visual, 0.6, Color(0.35, 0.26, 0.16), 1.2)
 		"herb":
-			# zioła: niska kępa z fioletowymi i białymi kwiatkami (nóż)
-			visual.add_child(Vox.cube(Color(0.32, 0.58, 0.30), Vector3(0, 0.25, 0), Vector3(0.9, 0.5, 0.9)))
-			for i in 6:
-				var o := Vector3(_rng.randf_range(-0.4, 0.4), 0.55, _rng.randf_range(-0.4, 0.4))
-				visual.add_child(Vox.cube(Color(0.65, 0.42, 0.85) if i % 3 != 0 else Color(0.95, 0.95, 0.92), o, Vector3(0.14, 0.14, 0.14)))
+			# zioła: cienkie srebrzystozielone łodyżki z fioletowymi kłosami (jak lawenda), bez zielonej kępy (nóż)
+			visual.add_child(Vox.cube(Color(0.36, 0.26, 0.16), Vector3(0, 0.04, 0), Vector3(0.9, 0.08, 0.9)))
+			for i in 7:
+				var o := Vector3(_rng.randf_range(-0.36, 0.36), 0, _rng.randf_range(-0.36, 0.36))
+				var h := _rng.randf_range(0.5, 0.95)
+				visual.add_child(Vox.cube(Color(0.62, 0.72, 0.55), o + Vector3(0, h / 2.0, 0), Vector3(0.07, h, 0.07)))
+				visual.add_child(Vox.cube(Color(0.60, 0.36, 0.82) if i % 3 != 0 else Color(0.78, 0.60, 0.95), o + Vector3(0, h + 0.1, 0), Vector3(0.15, 0.26, 0.15)))
 			node.setup("ziola", 3, visual, 0.55, Color(0.30, 0.40, 0.22), 1.2)
 		"big_tree":
 			# wielki dąb: wolniej się go ścina, ale każde uderzenie daje 4 drewna
@@ -752,7 +834,7 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			node.setup("drewno", 3, visual, 1.1, Color(0.45, 0.30, 0.17), 1.8)
 			node.yield_amount = 4
 			node.slow = 1.6
-			node.respawn_time = 60.0
+			node.respawn_time = 80.0
 			node.canopy = Vector2(5.0, 2.3)
 			node._stump.scale = Vector3(2.0, 1.4, 2.0)
 		"big_rock":
@@ -766,7 +848,7 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			node.setup("kamien", 3, visual, 1.15, Color(0.48, 0.48, 0.52), 2.4)
 			node.yield_amount = 4
 			node.slow = 1.6
-			node.respawn_time = 60.0
+			node.respawn_time = 80.0
 			node._stump.scale = Vector3(2.4, 1.2, 2.2)
 		"clay":
 			# glina: pomarańczowo-brązowy kopiec (łopata)
@@ -1217,15 +1299,16 @@ func helper_pick_resource(from: Vector3) -> Node3D:
 func chest_limits(from := Vector3.INF) -> Dictionary:
 	var available := {}
 	for r in resources:
-		if r.position.y >= -0.1 and _on_land(r.position) and (from == Vector3.INF or reachable(from, r.position)):
+		if not r.locked and r.position.y >= -0.1 and _on_land(r.position) and (from == Vector3.INF or reachable(from, r.position)):
 			available[r.item] = true
 	var g := current_goal()
 	var need: Dictionary = sites[g].remaining() if sites.has(g) else (small_remaining(g) if g != "" else {})
 	var wanted := {}
 	for item in need:
-		var it: String = "drewno" if item == "deski" else item
-		if available.has(it):
-			wanted[it] = true
+		var its: Array = ["drewno"] if item == "deski" else (["ruda", "wegiel"] if item == "sztabki" else [item])
+		for it in its:
+			if available.has(it):
+				wanted[it] = true
 	var pool: Dictionary = wanted if not wanted.is_empty() else available
 	var out := {}
 	for item in pool:
@@ -1333,6 +1416,8 @@ func _on_land(p: Vector3) -> bool:
 
 
 func _walkable(p: Vector3) -> bool:
+	if _rock.has(Vector2i(roundi(p.x), roundi(p.z))):
+		return false
 	if _in_stream(p) and not _on_bridge(p):
 		return false   # nurt strumienia: tylko przez mostek (także w morzu przy ujściu)
 	return _on_land(p) or Vector2(p.x, p.z).length() < ISLAND_R + stat("pletwy")
@@ -1519,6 +1604,31 @@ func _auto_actions(delta: float) -> void:
 			_mark_dirty()
 			hud.refresh()
 		return
+	# 1e) Przy rozpalonym piecu: wytapiaj sztabki z rudy i węgla
+	if _furnace_ready() and _near_furnace() and inventory.ruda > 0 and inventory.wegiel > 0 and inventory.sztabki < cap:
+		var fz: Node3D = sites["furnace"]
+		var interval := CRAFT_INTERVAL * 1.3 * (0.8 if _smith() else 1.0)
+		if _work_target != fz:
+			_work_target = fz
+			_craft_cd = interval
+		player.working = true
+		player.work_mode = "strike"
+		player.use_tool("pickaxe")
+		player.face_point(fz.position)
+		_craft_cd -= delta
+		player.work_phase = clampf(1.0 - _craft_cd / interval, 0.0, 1.0)
+		if _craft_cd <= 0.0:
+			_craft_cd += interval
+			inventory.ruda -= 1
+			inventory.wegiel -= 1
+			inventory.sztabki += 1
+			stat_add("ingots")
+			sfx.play("stone", 0.08, 1.0, 1.4)
+			_spawn_chips("sztabki", fz.position + Vector3(0, 1.0, 1.4))
+			_float_text("+1 Sztabki", fz.position + Vector3(0, 3.0, 0))
+			_mark_dirty()
+			hud.refresh()
+		return
 	# 2) Przy źródle surowca: zbieraj (pomijaj surowce, na które nie ma miejsca)
 	var near: Node3D = null
 	var full_near: Node3D = null
@@ -1541,7 +1651,7 @@ func _auto_actions(delta: float) -> void:
 			_warned = full_near.item
 			hud.show_toast("Brak miejsca na %s! Zanieś je na budowę albo ulepsz plecak." % ITEM_NAMES_LOWER[full_near.item])
 		return
-	var interval: float = stat("narzedzia") * near.slow
+	var interval: float = stat("narzedzia") * near.slow * (0.8 if _smith() else 1.0)
 	if near != _work_target:
 		_work_target = near
 		_action_cd = interval          # pełny zamach przed pierwszym uderzeniem
@@ -1570,6 +1680,106 @@ func _auto_actions(delta: float) -> void:
 			hud.refresh()
 
 
+# ---------- Wyspa 4: piec, kopalnia, Kowal ----------
+
+func _furnace_ready() -> bool:
+	return sites.has("furnace") and sites["furnace"].is_complete()
+
+
+func _near_furnace() -> bool:
+	var fz: Node3D = sites["furnace"]
+	return absf(player.position.x - fz.position.x) < fz.half_ext.x + 1.5 and absf(player.position.z - fz.position.z) < fz.half_ext.y + 1.5
+
+
+# Nagroda Kowala (kuźnia na wyspie 4): szybsze zbieranie na wszystkich wyspach.
+func _smith() -> bool:
+	return int(stats.get("smith", 0)) > 0
+
+
+# Trzeba sztabek, nie ma ich w plecaku, ale są ruda i węgiel: prowadź do pieca.
+func _should_smelt(need: Dictionary) -> bool:
+	return need.has("sztabki") and inventory.sztabki == 0 and inventory.ruda > 0 and inventory.wegiel > 0 and _furnace_ready()
+
+
+func _unlock_mine(animate: bool) -> void:
+	for n in _mine_nodes:
+		if not n.locked:
+			continue
+		n.set_locked(false)
+		if animate:
+			n.scale = Vector3(0.1, 0.1, 0.1)
+			create_tween().tween_property(n, "scale", Vector3.ONE, 0.6).set_delay(randf_range(0.2, 1.0)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# Skały w morzu przy pomoście (wyspa 4).
+func _make_reef() -> void:
+	var D := Vector3(_pier_dir.x, 0, _pier_dir.y)
+	var perp := Vector3(-D.z, 0, D.x)
+	var items := []
+	var c := _boat_home + D * 6.3
+	var spots := [[c + perp * 1.55, 1.4, 1.4], [c + perp * 2.7 + D * 1.0, 0.9, 0.9], [c - perp * 2.6 - D * 0.6, 0.9, 0.8]]
+	for sp in spots:
+		var base: Vector3 = sp[0]
+		var w: float = sp[1]
+		var h: float = sp[2]
+		var rot := _rng.randf_range(0, TAU)
+		items.append(_decor(Vector3(base.x, -1.2, base.z), Vector3(w, h + 1.0, w), rot, Color(0.45, 0.45, 0.48)))
+		items.append(_decor(Vector3(base.x + 0.2, -1.2 + h + 0.4, base.z), Vector3(w * 0.6, 0.6, w * 0.6), rot, Color(0.55, 0.55, 0.57)))
+		items.append(_decor(Vector3(base.x, -0.72, base.z), Vector3(w + 0.5, 0.08, w + 0.5), rot, Color(0.92, 0.96, 1.0)))   # piana
+	_add_multimesh(items, true)
+
+
+# Pierwsze przypłynięcie na wyspę 4: łódź uderza w skały i rozpada się.
+func _play_shipwreck() -> void:
+	_traveling = true
+	hud.set_sail_visible(false)
+	var D := Vector3(_pier_dir.x, 0, _pier_dir.y)
+	var perp := Vector3(-D.z, 0, D.x)
+	var start := _boat_home + D * 18.0 + perp * 0.7
+	var hit := _boat_home + D * 6.6 + perp * 0.7
+	var home_rot := _boat.rotation.y
+	_set_boat(2)
+	_boat.position = start
+	_boat.rotation.y = home_rot + PI
+	player.position = start + Vector3(0, 0.25, 0)
+	camera.position = Vector3(start.x, 0, start.z) + CAMERA_OFFSET * zoom
+	var tw := create_tween()
+	tw.tween_property(_boat, "position", hit, 3.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		sfx.play("stone", 0.0, 1.0, 0.6)
+		sfx.play("splash", 0.0, 1.0, 0.8)
+		sfx.play("chop", 0.0, 1.0, 0.7)
+		_shake = 1.0
+		_set_boat(0)
+		for i in 14:
+			var col: Color = [Color(0.50, 0.32, 0.18), Color(0.60, 0.40, 0.22), Color(0.97, 0.95, 0.88)][i % 3]
+			var chip := Vox.cube(col, hit + Vector3(0, 0.6, 0), Vector3(0.22, 0.12, 0.4))
+			add_child(chip)
+			var land_at := hit + Vector3(randf_range(-2.6, 2.6), -0.62, randf_range(-2.6, 2.6))
+			var up := (hit + land_at) * 0.5 + Vector3(0, randf_range(1.6, 2.8), 0)
+			var ct := create_tween()
+			ct.tween_property(chip, "position", up, 0.35).set_ease(Tween.EASE_OUT)
+			ct.tween_property(chip, "position", land_at, 0.45).set_ease(Tween.EASE_IN)
+			ct.parallel().tween_property(chip, "rotation", Vector3(randf_range(-3, 3), randf_range(-3, 3), 0), 0.8)
+			ct.tween_interval(2.5)
+			ct.tween_property(chip, "scale", Vector3(0.05, 0.05, 0.05), 0.6)
+			ct.tween_callback(chip.queue_free)
+		hud.show_toast("Trzask! Łódź uderzyła w skały!"))
+	tw.tween_interval(0.9)
+	tw.tween_property(_boat, "position", _boat_home, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(_boat, "rotation:y", home_rot + PI * 0.9, 2.6)
+	tw.tween_callback(func():
+		_boat.rotation.y = home_rot
+		_traveling = false
+		player.position = _pier_end
+		player.rotation.y = atan2(-_pier_dir.x, -_pier_dir.y)
+		_refresh_boat_flag()
+		hud.show_banner("Rozbita łódź!", "Łódź roztrzaskała się o skały. Odbudujesz ją, gdy przyjdzie jej kolej na karcie celu.")
+		create_tween().tween_callback(func(): stat_flag("visit4")).set_delay(4.0)
+		sfx.play("stage", 0.0, 0.8)
+		hud.refresh())
+
+
 # ---------- Naprawa łodzi ----------
 
 func _near_pier() -> bool:
@@ -1594,8 +1804,14 @@ func small_state(id: String) -> Dictionary:
 	return st.small[id]
 
 
+func small_stages(id: String) -> Array:
+	if id == "boat" and cfg.has("boat_stages"):
+		return cfg.boat_stages
+	return SMALL_PROJECTS[id].stages
+
+
 func small_done(id: String) -> bool:
-	return int(small_state(id).stage) >= SMALL_PROJECTS[id].stages.size()
+	return int(small_state(id).stage) >= small_stages(id).size()
 
 
 func small_remaining(id: String) -> Dictionary:
@@ -1603,7 +1819,7 @@ func small_remaining(id: String) -> Dictionary:
 	if small_done(id):
 		return out
 	var ss := small_state(id)
-	var cost: Dictionary = SMALL_PROJECTS[id].stages[int(ss.stage)].cost
+	var cost: Dictionary = small_stages(id)[int(ss.stage)].cost
 	for item in cost:
 		var left: int = int(cost[item]) - int(ss.delivered.get(item, 0))
 		if left > 0:
@@ -1673,7 +1889,7 @@ func current_goal() -> String:
 
 
 func _refresh_boat_flag() -> void:
-	boat_repaired = island != 1 or small_done("boat")
+	boat_repaired = not cfg.goals.has("boat") or small_done("boat")
 
 
 # Przenosi 1 sztukę potrzebnego surowca z plecaka do małego projektu.
@@ -1685,7 +1901,7 @@ func _small_deliver_one(id: String) -> Dictionary:
 			inventory[item] -= 1
 			ss.delivered[item] = int(ss.delivered.get(item, 0)) + 1
 			var stage_done := small_remaining(id).is_empty()
-			var item_done: bool = not stage_done and int(ss.delivered[item]) >= int(SMALL_PROJECTS[id].stages[int(ss.stage)].cost[item])
+			var item_done: bool = not stage_done and int(ss.delivered[item]) >= int(small_stages(id)[int(ss.stage)].cost[item])
 			if stage_done:
 				ss.stage = int(ss.stage) + 1
 				ss.delivered = {}
@@ -1704,14 +1920,15 @@ func _small_stage_landed(id: String) -> void:
 	if small_done(id):
 		sfx.play("fanfare", 0.0)
 		_confetti(_small_node(id).global_position + Vector3(0, 2, 0))
-		hud.show_banner(SMALL_PROJECTS[id].done[0], SMALL_PROJECTS[id].done[1])
+		var done_txt: Array = cfg.boat_done if id == "boat" and cfg.has("boat_done") else SMALL_PROJECTS[id].done
+		hud.show_banner(done_txt[0], done_txt[1])
 		if id == "boat":
 			stat_flag("boat")
 		elif id == "workbench":
 			stat_flag("workbench")
 	else:
 		sfx.play("stage", 0.0)
-		hud.show_toast("Etap ukończony: %s!" % SMALL_PROJECTS[id].stages[int(ss.stage) - 1].name)
+		hud.show_toast("Etap ukończony: %s!" % small_stages(id)[int(ss.stage) - 1].name)
 	hud.refresh()
 
 
@@ -1730,6 +1947,8 @@ func next_hint() -> String:
 	if sites.has(g):
 		if sites[g].remaining().has("deski") and _workbench:
 			return "Stań przy warsztacie z drewnem w plecaku, a zrobisz deski."
+		if sites[g].remaining().has("sztabki"):
+			return "Stań przy piecu z rudą i węglem w plecaku, a wytopisz sztabki."
 		return "Zbierz surowce z karty u góry. Strzałka pokaże, dokąd je zanieść."
 	if g == "boat":
 		return "Zanieś surowce na koniec pomostu. Strzałka pokaże drogę."
@@ -1748,18 +1967,24 @@ func goal_info() -> Dictionary:
 		var note := "Zbieraj surowce i zanieś je na plac budowy."
 		if st.cost.has("deski"):
 			note = "Deski zrobisz z drewna przy warsztacie stolarskim."
+		if st.cost.has("sztabki"):
+			note = "Sztabki wytopisz w piecu z rudy i węgla."
 		return {"title": "%s · etap %d/%d: %s" % [bs.project_name, bs.stage + 1, bs.stages.size(), st.name],
 			"rows": rows, "note": note}
 	if g != "":
 		var pr: Dictionary = SMALL_PROJECTS[g]
 		var ss := small_state(g)
-		var bs: Dictionary = pr.stages[int(ss.stage)]
+		var pst: Array = small_stages(g)
+		var bs: Dictionary = pst[int(ss.stage)]
 		var rows := []
 		for item in bs.cost:
 			rows.append([item, int(ss.delivered.get(item, 0)), int(bs.cost[item])])
-		var title: String = "%s · etap %d/%d: %s" % [pr.name, int(ss.stage) + 1, pr.stages.size(), bs.name] if pr.stages.size() > 1 \
+		var title: String = "%s · etap %d/%d: %s" % [pr.name, int(ss.stage) + 1, pst.size(), bs.name] if pst.size() > 1 \
 			else "%s: %s" % [pr.name, bs.name]
-		return {"title": title, "rows": rows, "note": pr.note}
+		var snote: String = str(cfg.boat_note) if g == "boat" and cfg.has("boat_note") else pr.note
+		if bs.cost.has("sztabki") and int(ss.delivered.get("sztabki", 0)) < int(bs.cost.sztabki):
+			snote = "Sztabki wytopisz w piecu z rudy i węgla."
+		return {"title": title, "rows": rows, "note": snote}
 	return {"title": cfg.all_done[0], "rows": [], "note": cfg.all_done[1]}
 
 
@@ -1775,7 +2000,7 @@ func _update_boat_interaction() -> void:
 	if near and not boat_repaired and not _boat_warned:
 		_boat_warned = true
 		if sites.has(current_goal()):
-			hud.show_toast("Łódź jest rozbita. Najpierw ukończ szałas.")
+			hud.show_toast("Łódź jest rozbita. Najpierw: %s." % sites[current_goal()].project_name.to_lower())
 		else:
 			var has_any := false
 			for item in boat_remaining():
@@ -1801,6 +2026,8 @@ func _update_arrow() -> void:
 		if need.has("deski") and inventory.deski == 0 and inventory.drewno > 0 and _workbench:
 			# brakuje desek, a w plecaku jest drewno: prowadź do warsztatu
 			target = _wb_pos + Vector3(0, 2.6, 0)
+		elif _should_smelt(need):
+			target = sites["furnace"].position + Vector3(0, 7.5, 0)
 		elif carrying and far:
 			target = site.position + Vector3(0, maxf(site.built_top, 1.0) + 1.6, 0)
 			_gps_site = true
@@ -1809,7 +2036,9 @@ func _update_arrow() -> void:
 		for item in small_remaining(g):
 			if inventory[item] > 0:
 				carrying_small = true
-		if carrying_small:
+		if _should_smelt(small_remaining(g)):
+			target = sites["furnace"].position + Vector3(0, 7.5, 0)
+		elif carrying_small:
 			target = _small_pos(g) + Vector3(0, 2.4, 0)
 	else:
 		target = _pier_end + Vector3(0, 2.4, 0)
@@ -1950,6 +2179,11 @@ func _on_site_built(id: String) -> void:
 	if sites[id].project == "herb_hut":
 		stat_flag("herb_hut")
 	if island == 3 and id == site_order[-1]:
+		_spawn_npc(true)
+	if sites[id].project == "mine":
+		_unlock_mine(true)
+	if sites[id].project == "forge":
+		stat_flag("smith")
 		_spawn_npc(true)
 	hud.refresh()
 

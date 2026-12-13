@@ -10,7 +10,7 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
@@ -47,6 +47,10 @@ func _ready() -> void:
 		"bridge": _define_bridge()
 		"garden": _define_garden()
 		"herb_hut": _define_herb_hut()
+		"mine": _define_mine()
+		"furnace": _define_furnace()
+		"forge": _define_forge()
+		"stone_house": _define_stone_house()
 		_: _define_shack()
 
 
@@ -209,6 +213,200 @@ func _define_herb_hut() -> void:
 		{"name": "Ściany", "cost": {"drewno": 18, "zywica": 6}, "blocks": walls},
 		{"name": "Dach z mchu", "cost": {"liscie": 16, "ziola": 8}, "blocks": roof},
 		{"name": "Komin i zioła", "cost": {"kamien": 8, "grzyby": 8, "ziola": 6}, "blocks": deco},
+	]
+
+
+# ---------- Wyspa 4: Skaliste Wzgórza ----------
+
+const STONE_A := Color(0.56, 0.56, 0.58)
+const STONE_B := Color(0.47, 0.47, 0.50)
+const STONE_C := Color(0.62, 0.60, 0.56)
+const IRON := Color(0.40, 0.42, 0.46)
+const EMBER := Color(1.0, 0.55, 0.15)
+
+
+func _stone(x: int, y: float, z: int) -> Color:
+	var k := (x * 7 + int(y) * 3 + z * 5) % 3
+	return STONE_A if k == 0 else (STONE_B if k == 1 else STONE_C)
+
+
+# Kopalnia: kamienne obramowanie wejścia z belkami, tory i wózek z rudą.
+func _define_mine() -> void:
+	project_name = "Kopalnia"
+	half_ext = Vector2(2.5, 1.5)
+	half_size = 2.5
+	done_text = ["Kopalnia otwarta!", "Przy kopalni odsłoniły się złoża rudy żelaza."]
+	var beam := Color(0.45, 0.30, 0.17)
+	var frame := []
+	for x in range(-2, 3):
+		for z in [-1]:
+			for y in [0.5, 1.5, 2.5]:
+				if absi(x) <= 1 and y < 2.0:
+					continue   # otwór sztolni
+				frame.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})
+	for x in [-1, 1]:
+		for y in [0.5, 1.5]:
+			frame.append({"pos": Vector3(x, y, 0), "color": beam})
+	for x in range(-1, 2):
+		frame.append({"pos": Vector3(x, 2.5, 0), "color": beam})
+	for x in range(-2, 3):
+		frame.append({"pos": Vector3(x, 3.5, -1), "color": _stone(x, 3.5, -1)})
+	_sort_by_height(frame)
+	var rails := []
+	for z in [0, 1]:
+		for x in [-1, 1]:
+			rails.append({"pos": Vector3(x * 0.5, 0.1, z), "color": IRON})
+	rails.append({"pos": Vector3(0, 0.1, 0), "color": Color(0.20, 0.20, 0.22)})   # ciemne wnętrze
+	rails.append({"pos": Vector3(0, 1.1, -1), "color": Color(0.10, 0.10, 0.12)})
+	rails.append({"pos": Vector3(0, 0.6, 1), "color": Color(0.38, 0.26, 0.15)})   # wózek
+	rails.append({"pos": Vector3(0, 1.2, 1), "color": Color(0.62, 0.38, 0.28)})   # ruda w wózku
+	rails.append({"pos": Vector3(2, 0.5, 1), "color": Color(0.95, 0.75, 0.30)})   # latarnia
+	_sort_by_height(rails)
+	stages = [
+		{"name": "Wejście", "cost": {"drewno": 16, "kamien": 8}, "blocks": frame},
+		{"name": "Tory i wózek", "cost": {"drewno": 8, "kamien": 10, "wegiel": 4}, "blocks": rails},
+	]
+
+
+# Piec hutniczy: kamienna wieża z żarzącym się paleniskiem i kominem.
+func _define_furnace() -> void:
+	project_name = "Piec hutniczy"
+	half_ext = Vector2(1.5, 1.5)
+	half_size = 1.5
+	done_text = ["Piec rozpalony!", "Stań przy nim z rudą i węglem, a wytopisz sztabki żelaza."]
+	var base := []
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for y in [0.5, 1.5]:
+				if x == 0 and z == 1 and y < 1.0:
+					continue
+				base.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})
+	_sort_by_height(base)
+	var chamber := []
+	for y in [2.5, 3.5]:
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				if x == 0 and z == 0:
+					continue
+				chamber.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})
+	chamber.append({"pos": Vector3(0, 0.5, 1), "color": EMBER})     # palenisko
+	chamber.append({"pos": Vector3(0, 0.5, 0), "color": Color(1.0, 0.35, 0.10)})
+	_sort_by_height(chamber)
+	var chimney := []
+	for y in [4.5, 5.5, 6.5]:
+		for p in [Vector2(0, 0), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(0, 1)]:
+			if y > 5.0 and p != Vector2.ZERO and p != Vector2(1, 0):
+				continue
+			chimney.append({"pos": Vector3(p.x, y, p.y), "color": _stone(int(p.x), y, int(p.y)) if p != Vector2.ZERO else Color(0.25, 0.22, 0.22)})
+	chimney.append({"pos": Vector3(-1.0, 0.5, 2.0), "color": Color(0.15, 0.15, 0.17)})   # kupka węgla
+	chimney.append({"pos": Vector3(1.0, 0.5, 2.0), "color": Color(0.62, 0.38, 0.28)})    # kupka rudy
+	_sort_by_height(chimney)
+	stages = [
+		{"name": "Podstawa", "cost": {"kamien": 18}, "blocks": base},
+		{"name": "Komora", "cost": {"kamien": 12, "wegiel": 8}, "blocks": chamber},
+		{"name": "Komin", "cost": {"kamien": 10, "ruda": 6}, "blocks": chimney},
+	]
+
+
+# Kuźnia: palenisko, wiata na słupach, kowadło.
+func _define_forge() -> void:
+	project_name = "Kuźnia"
+	half_ext = Vector2(2.5, 2.5)
+	half_size = 2.5
+	done_text = ["Kuźnia gotowa!", "Kowal wykuł żelazne narzędzia: zbierasz o 20% szybciej na wszystkich wyspach."]
+	var hearth := []
+	for x in range(-2, 0):
+		for z in range(-2, 0):
+			for y in [0.5, 1.5]:
+				hearth.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})
+	hearth.append({"pos": Vector3(-1, 2.5, -2), "color": _stone(-1, 2.5, -2)})
+	hearth.append({"pos": Vector3(-2, 2.5, -2), "color": _stone(-2, 2.5, -2)})
+	_sort_by_height(hearth)
+	var shed := []
+	var post := Color(0.42, 0.28, 0.16)
+	for x in [-2, 2]:
+		for z in [-2, 2]:
+			for y in [0.5, 1.5, 2.5, 3.5]:
+				if x == -2 and z == -2 and y < 3.0:
+					continue
+				shed.append({"pos": Vector3(x, y, z), "color": post})
+	var roof := [Color(0.35, 0.36, 0.40), Color(0.30, 0.31, 0.35)]
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			shed.append({"pos": Vector3(x, 4.5, z), "color": roof[(x + z + 4) % 2]})
+	for x in range(-1, 2):
+		shed.append({"pos": Vector3(x, 5.5, 0), "color": roof[0]})
+	_sort_by_height(shed)
+	var tools := []
+	tools.append({"pos": Vector3(1, 0.5, 0), "color": Color(0.38, 0.26, 0.15)})   # pień
+	tools.append({"pos": Vector3(1, 1.5, 0), "color": IRON})                       # kowadło
+	tools.append({"pos": Vector3(-1, 0.5, 1), "color": Color(0.30, 0.30, 0.33)})  # beczka z wodą
+	tools.append({"pos": Vector3(-1, 1.5, -1), "color": EMBER})                    # żar
+	tools.append({"pos": Vector3(0, 0.5, -2), "color": Color(0.50, 0.32, 0.20)})  # miech
+	tools.append({"pos": Vector3(-1, 3.5, -2), "color": Color(0.25, 0.22, 0.22)}) # komin
+	_sort_by_height(tools)
+	stages = [
+		{"name": "Palenisko", "cost": {"kamien": 14, "wegiel": 8}, "blocks": hearth},
+		{"name": "Wiata", "cost": {"drewno": 18, "kamien": 8}, "blocks": shed},
+		{"name": "Kowadło", "cost": {"sztabki": 8, "wegiel": 6}, "blocks": tools},
+	]
+
+
+# Kamienny dom: 7 x 5, kamienne ściany, dach z łupka, okiennice i komin.
+func _define_stone_house() -> void:
+	project_name = "Kamienny dom"
+	half_ext = Vector2(3.5, 2.5)
+	half_size = 3.5
+	done_text = ["Kamienny dom ukończony!", ""]
+	var found := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			found.append({"pos": Vector3(x, 0.5, z), "color": STONE_B if (x + z) % 2 == 0 else Color(0.43, 0.43, 0.46)})
+	_sort_by_height(found)
+	var walls := []
+	for y in [1.5, 2.5, 3.5]:
+		for x in range(-3, 4):
+			for z in range(-2, 3):
+				if absi(x) != 3 and absi(z) != 2:
+					continue
+				if x == 0 and z == 2 and y < 3.0:
+					continue   # drzwi
+				if absi(x) == 2 and z == 2 and y == 2.5:
+					continue   # okna z przodu
+				walls.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})
+	_sort_by_height(walls)
+	var roof := []
+	var slate := [Color(0.32, 0.36, 0.44), Color(0.27, 0.31, 0.38)]
+	for i in 3:
+		var y := 4.5 + i
+		for x in range(-3 - (1 if i == 0 else 0), 4 + (1 if i == 0 else 0)):
+			for z in [-2 + i, 2 - i]:
+				roof.append({"pos": Vector3(x, y, z), "color": slate[(x + i) % 2]})
+	for x in range(-3, 4):
+		roof.append({"pos": Vector3(x, 7.5, 0), "color": slate[0]})
+	for y in [4.5, 5.5]:
+		for z in [-1, 0, 1]:
+			if y == 5.5 and z != 0:
+				continue
+			for x in [-3, 3]:
+				roof.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})   # szczyty
+	_sort_by_height(roof)
+	var deco := []
+	for y in [5.5, 6.5, 7.5, 8.5]:
+		deco.append({"pos": Vector3(2, y, -1), "color": _stone(2, y, -1)})     # komin
+	deco.append({"pos": Vector3(0, 1.5, 2), "color": IRON.darkened(0.2)})       # okute drzwi
+	deco.append({"pos": Vector3(0, 2.5, 2), "color": IRON.darkened(0.2)})
+	for x in [-2, 2]:
+		deco.append({"pos": Vector3(x, 2.5, 2), "color": Color(0.95, 0.85, 0.45)})   # okna
+	for x in [-3, 3]:
+		deco.append({"pos": Vector3(x * 1.0, 1.5, 3), "color": Color(0.30, 0.30, 0.33)})   # latarnie
+		deco.append({"pos": Vector3(x * 1.0, 2.5, 3), "color": Color(1.0, 0.75, 0.30)})
+	_sort_by_height(deco)
+	stages = [
+		{"name": "Fundament", "cost": {"kamien": 24}, "blocks": found},
+		{"name": "Ściany", "cost": {"kamien": 26, "drewno": 8}, "blocks": walls},
+		{"name": "Dach z łupka", "cost": {"drewno": 16, "kamien": 12}, "blocks": roof},
+		{"name": "Okucia i komin", "cost": {"sztabki": 10, "kamien": 8, "wegiel": 4}, "blocks": deco},
 	]
 
 

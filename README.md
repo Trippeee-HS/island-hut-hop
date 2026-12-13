@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.12** (prototyp: wyspy 1–3)
+**Aktualna wersja: 0.13** (prototyp: wyspy 1–4)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,18 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.13
+- **Nowa wyspa 4: Skaliste Wzgórza.** Na północy wznoszą się góry ze śnieżnymi szczytami.
+  - Przy pierwszym przypłynięciu łódź rozbija się o skały przy pomoście i trzeba ją odbudować. Do okuć potrzebne są sztabki żelaza.
+  - Do zbudowania są kolejno: kopalnia, piec hutniczy, łódź, kuźnia i kamienny dom.
+  - Dopiero kopalnia odsłania złoża rudy żelaza.
+  - W piecu wytapia się sztabki z rudy i węgla, podobnie jak deski w warsztacie.
+  - Po zbudowaniu kuźni pojawia się Kowal. Od tej chwili zbierasz o 20% szybciej na wszystkich wyspach.
+  - Nowe surowce: ruda, węgiel i sztabki. Doszły 4 nowe osiągnięcia.
+- **Robot obchodzi budowle.** Kiedy natrafi na przeszkodę, idzie bokiem, a jeśli dalej stoi, próbuje z drugiej strony.
+- **Wielkie drzewa i wielkie kamienie** odradzają się po 80 s (wcześniej po 60 s).
+- **Zioła i żywica wyglądają inaczej.** Zioła to fioletowe kłosy na łodyżkach, a żywica to złamany pień oblany bursztynem, z wiaderkiem. Nie da się ich już pomylić z krzakami i drzewami.
 
 ### 0.12
 - **Nowa wyspa 3: Grzybowy Las.** Jest większa od poprzednich, mglista, z olbrzymimi grzybami.
