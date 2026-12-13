@@ -17,8 +17,9 @@ var _detour := 0.0          # czas obchodzenia przeszkody
 var _detour_dir := Vector2.ZERO
 var _stuck_t := 0.0
 var _best_dist := INF
-var _stuck_flip := false
 var _last_goal := Vector2.INF
+var _path := []              # punkty drogi z main.find_path
+var _repath := 0.0
 var _body: Node3D
 var _arm: Node3D
 var _carry_cube: MeshInstance3D
@@ -137,61 +138,67 @@ func _face(p: Vector3) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), 0.2)
 
 
-# Idzie w stronę celu, omija przeszkody; zwraca true po dotarciu.
+# Idzie do celu drogą wyznaczoną po siatce wyspy (omija wodę, budowle, drzewa, przechodzi mostkiem).
+# Zwraca true po dotarciu.
 func _walk_to(goal: Vector3, stop: float, delta: float) -> bool:
-	# przez strumień tylko mostem: najpierw punkt na mostku
-	var via: Vector3 = main.route_point(position, goal)
-	if via != goal:
-		goal = via
-		stop = 0.4
-	elif Vector2(goal.x - position.x, goal.z - position.z).length() <= stop:
+	var pos := Vector2(position.x, position.z)
+	var g2 := Vector2(goal.x, goal.z)
+	if pos.distance_to(g2) <= stop:
+		_path = []
 		return true
-	var to := Vector2(goal.x - position.x, goal.z - position.z)
-	if to.length() <= stop:
-		return false
-	if Vector2(goal.x, goal.z).distance_to(_last_goal) > 0.5:
-		_last_goal = Vector2(goal.x, goal.z)
+	_repath -= delta
+	if g2.distance_to(_last_goal) > 0.5 or _repath <= 0.0:
+		_last_goal = g2
+		_repath = 3.0
+		_path = main.find_path(position, goal)
+		if not _path.is_empty() and _path[-1].distance_to(g2) < 0.6 and _path.size() > 1:
+			_path.pop_back()   # sama komórka celu
 		_best_dist = INF
 		_stuck_t = 0.0
-		_detour = 0.0
-	var pos := Vector2(position.x, position.z)
+	# następny punkt drogi; komórka celu (np. drzewo) jest przeszkodą, więc idziemy tylko do jej sąsiada
+	while not _path.is_empty() and pos.distance_to(_path[0]) < 0.45:
+		_path.pop_front()
+	var wp := g2
+	if not _path.is_empty():
+		wp = _path[0]
+		if _path.size() == 1 and _path[0].distance_to(g2) < 0.6:
+			wp = g2
+	var to := wp - pos
+	if to.length() < 0.01:
+		return false
 	var fwd := to.normalized()
 	var dir := fwd
 	if _detour > 0.0:
-		# obchodzenie przeszkody: głównie bokiem, trochę do przodu
 		_detour -= delta
-		dir = (_detour_dir * 0.8 + fwd * 0.2).normalized()
+		dir = (_detour_dir * 0.7 + fwd * 0.3).normalized()
 	var np := _try_step(pos, dir, delta)
-	var progress := (np - pos).dot(fwd)
-	if _detour <= 0.0 and progress < SPEED * delta * 0.3:
-		# zablokowany (budowla, skała, brzeg): wybierz bok, z którego da się iść
+	if _detour <= 0.0 and (np - pos).dot(fwd) < SPEED * delta * 0.3:
+		# przeszkoda, której nie ma na siatce (np. odrośnięte drzewo): krótko bokiem
 		var side := Vector2(-fwd.y, fwd.x)
 		var a1 := _try_step(pos, side, 0.4)
 		var a2 := _try_step(pos, -side, 0.4)
 		_detour_dir = side if a1.distance_to(pos) >= a2.distance_to(pos) else -side
-		if _stuck_flip:
-			_detour_dir = -_detour_dir
-		_detour = 1.6
-		np = _try_step(pos, (_detour_dir * 0.8 + fwd * 0.2).normalized(), delta)
-	# długo bez postępu: spróbuj z drugiej strony
-	var dist := to.length()
+		_detour = 0.5
+		np = _try_step(pos, (_detour_dir * 0.7 + fwd * 0.3).normalized(), delta)
+	# długo bez postępu: wyznacz drogę od nowa
+	var dist := pos.distance_to(g2)
 	if dist < _best_dist - 0.3:
 		_best_dist = dist
 		_stuck_t = 0.0
 	else:
 		_stuck_t += delta
-		if _stuck_t > 5.0:
+		if _stuck_t > 4.0:
 			_stuck_t = 0.0
 			_best_dist = dist
-			_stuck_flip = not _stuck_flip
-			_detour = 0.0
+			_repath = 0.0
 	position = Vector3(np.x, 0, np.y)
-	_face(Vector3(position.x + (np.x - pos.x) * 10.0, 0, position.z + (np.y - pos.y) * 10.0) if np.distance_to(pos) > 0.001 else Vector3(goal.x, 0, goal.z))
+	if np.distance_to(pos) > 0.001:
+		_face(Vector3(np.x + (np.x - pos.x) * 10.0, 0, np.y + (np.y - pos.y) * 10.0))
 	return false
 
 
 func _try_step(pos: Vector2, dir: Vector2, dt: float) -> Vector2:
-	var np: Vector2 = main.push_out_point(pos + dir * SPEED * dt, 0.3, target)
+	var np: Vector2 = main.push_out_point(pos + dir * SPEED * dt, 0.15, target)
 	if not main.is_land(Vector3(np.x, 0, np.y)):
 		return pos
 	return np

@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.13** (prototyp: wyspy 1–4)
+**Aktualna wersja: 0.14** (prototyp: wyspy 1–4)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,12 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.14
+- **Robot wyznacza drogę.** Zamiast iść na wprost, szuka trasy po siatce wyspy (A*), omijając wodę, góry, budowle i drzewa.
+  - Sam znajduje mostek na wyspie 3 i przechodzi nim w obie strony. Wcześniej stawał przy końcu mostka w drodze powrotnej.
+  - Nie klinuje się już przy płotach ani między ciasno rosnącymi drzewami.
+  - Kurs na drugi brzeg strumienia trwa około 27 s zamiast ponad minuty.
 
 ### 0.13
 - **Nowa wyspa 4: Skaliste Wzgórza.** Na północy wznoszą się góry ze śnieżnymi szczytami.

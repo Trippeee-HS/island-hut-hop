@@ -63,7 +63,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.13"
+const GAME_VERSION := "0.14"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -185,6 +185,9 @@ var _gps_site := false
 var _giant_mushrooms := []
 var _rock := {}                 # komórki gór (nie da się po nich chodzić)
 var _mine_nodes := []          # złoża rudy odsłaniane po zbudowaniu kopalni
+var _astar: AStarGrid2D         # siatka do wyznaczania drogi pomocnika
+const GRID_MIN := -32
+const GRID_SIZE := 64
 var _helper: Node3D
 var _chest: Node3D
 var _chest_label: Label3D
@@ -316,6 +319,7 @@ func _ready() -> void:
 		_spawn_npc(false)
 	if cfg.get("reef", false):
 		_make_reef()
+	rebuild_paths()
 	zoom = clampf(float(settings.zoom), ZOOM_MIN, ZOOM_MAX)
 	_make_gps()
 	_cam_follow_basis = camera.global_transform.basis
@@ -1459,12 +1463,15 @@ func reachable(a: Vector3, b: Vector3) -> bool:
 
 # Gdy trzeba przejść przez strumień, najpierw idziemy na mostek.
 func route_point(from: Vector3, to: Vector3) -> Vector3:
-	if cfg.has("stream") and _bridge_open() and _north_of_stream(from) != _north_of_stream(to):
-		var b: Vector3 = sites["bridge"].position
-		if absf(from.x - b.x) > 1.0 or absf(from.z - b.z) > 2.8:
-			return b + Vector3(0, 0, 2.6 if not _north_of_stream(from) else -2.6)
-		return b + Vector3(0, 0, -2.8 if not _north_of_stream(from) else 2.8)
-	return to
+	if not (cfg.has("stream") and _bridge_open() and _north_of_stream(from) != _north_of_stream(to)):
+		return to
+	var b: Vector3 = sites["bridge"].position
+	var south := not _north_of_stream(from)
+	# już na mostku (albo tuż przy nim): idź na drugi koniec, aż za strumień
+	if absf(from.x - b.x) < 1.2 and absf(from.z - b.z) < 3.3:
+		return b + Vector3(0, 0, -3.4 if south else 3.4)
+	# najpierw podejdź do wejścia na mostek po swojej stronie
+	return b + Vector3(0, 0, 2.7 if south else -2.7)
 
 
 func _push_out_of_obstacles() -> void:
@@ -1702,6 +1709,8 @@ func _should_smelt(need: Dictionary) -> bool:
 
 
 func _unlock_mine(animate: bool) -> void:
+	if _astar:
+		_unlock_mine_later.call_deferred()
 	for n in _mine_nodes:
 		if not n.locked:
 			continue
@@ -1709,6 +1718,10 @@ func _unlock_mine(animate: bool) -> void:
 		if animate:
 			n.scale = Vector3(0.1, 0.1, 0.1)
 			create_tween().tween_property(n, "scale", Vector3.ONE, 0.6).set_delay(randf_range(0.2, 1.0)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _unlock_mine_later() -> void:
+	rebuild_paths()
 
 
 # Skały w morzu przy pomoście (wyspa 4).
@@ -2188,12 +2201,75 @@ func _on_site_built(id: String) -> void:
 	hud.refresh()
 
 
+# ---------- Wyznaczanie drogi (pomocnik) ----------
+
+# Siatka 1 x 1 po komórkach wyspy: woda, góry, budowle, warsztat, skrzynka i surowce są przeszkodami.
+func rebuild_paths() -> void:
+	_astar = AStarGrid2D.new()
+	_astar.region = Rect2i(GRID_MIN, GRID_MIN, GRID_SIZE, GRID_SIZE)
+	_astar.cell_size = Vector2.ONE
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.update()
+	for x in range(GRID_MIN, GRID_MIN + GRID_SIZE):
+		for z in range(GRID_MIN, GRID_MIN + GRID_SIZE):
+			if not _land.has(Vector2i(x, z)):
+				_astar.set_point_solid(Vector2i(x, z), true)
+	for id in sites:
+		var bs: Node3D = sites[id]
+		if not bs.solid:
+			continue
+		var he: Vector2 = bs.half_ext + Vector2(0.9, 0.9)   # tyle, ile odpycha push_out_point (+0.4) i pół komórki
+		for x in range(floori(bs.position.x - he.x), ceili(bs.position.x + he.x) + 1):
+			for z in range(floori(bs.position.z - he.y), ceili(bs.position.z + he.y) + 1):
+				if absf(x - bs.position.x) < he.x and absf(z - bs.position.z) < he.y:
+					_set_solid(Vector2i(x, z))
+	if _workbench:
+		_set_solid(Vector2i(roundi(_wb_pos.x), roundi(_wb_pos.z)))
+	for r in resources:
+		if r.locked or not _on_land(r.position):
+			continue
+		var c := Vector2i(roundi(r.position.x), roundi(r.position.z))
+		_set_solid(c)
+		if r.radius > 1.0:
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				_set_solid(c + d)
+
+
+func _set_solid(c: Vector2i) -> void:
+	if _astar.is_in_boundsv(c):
+		_astar.set_point_solid(c, true)
+
+
+# Droga z punktu do punktu jako lista punktów w świecie (bez punktu startowego).
+func find_path(from: Vector3, to: Vector3) -> Array:
+	if _astar == null:
+		return []
+	var a := Vector2i(roundi(from.x), roundi(from.z))
+	var b := Vector2i(roundi(to.x), roundi(to.z))
+	if not _astar.is_in_boundsv(a) or not _astar.is_in_boundsv(b):
+		return []
+	# start i cel mogą leżeć „w przeszkodzie” (np. przy drzewie): odblokuj je na chwilę
+	var a_solid := _astar.is_point_solid(a)
+	var b_solid := _astar.is_point_solid(b)
+	_astar.set_point_solid(a, false)
+	_astar.set_point_solid(b, false)
+	var ids := _astar.get_id_path(a, b, true)
+	_astar.set_point_solid(a, a_solid)
+	_astar.set_point_solid(b, b_solid)
+	var out := []
+	for i in range(1, ids.size()):
+		out.append(Vector2(ids[i].x, ids[i].y))
+	return out
+
+
 func _open_bridge() -> void:
 	# pomost mostka staje się lądem (postać nie płynie, tylko idzie)
 	var b: Vector3 = sites["bridge"].position
 	for x in range(int(b.x) - 1, int(b.x) + 2):
 		for z in range(int(floor(b.z)) - 2, int(ceil(b.z)) + 3):
 			_land[Vector2i(x, z)] = true
+	if _astar:
+		rebuild_paths()
 
 
 func _on_project_completed(_id := "") -> void:
