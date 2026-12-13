@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.16** (prototyp: wyspy 1–6 z 10)
+**Aktualna wersja: 0.16** (prototyp: wyspy 1–7 z 10)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -54,6 +54,15 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 ## Historia wersji
 
 ### 0.16
+- **Nowa wyspa 7: Mroźny Szczyt.** Zaśnieżona wyspa z górami, padającym śniegiem i ośnieżonymi świerkami. Przez środek ciągnie się zamarznięta rzeka: lód jest za cienki, żeby po nim przejść.
+  - Do zbudowania są kolejno: schronisko, huta szkła, kolejka linowa i latarnia morska.
+  - W hucie wytapia się szkło: 1 piasek + 1 węgiel = 1 szkło.
+  - Kolejka linowa przewozi gondolą nad lodem: wystarczy wejść na stację.
+  - Latarnia ma obracający się snop światła.
+  - Po zapaleniu latarni pojawia się Latarnik. Od tej chwili plecak mieści o 8 więcej każdego surowca.
+  - Nowe surowce: granit, lód i szkło. Doszły 4 nowe osiągnięcia.
+- **„Tu jesteś” w wyborze wysp.** Wyspa, na której stoisz, jest na liście zielona z dopiskiem.
+- **Napisy dłużej na ekranie.** Duży napis po ukończeniu budowli zostaje co najmniej 5 s (dłużej przy długim tekście), a podpowiedzi 4 s.
 - **Podpisy nad budynkami.** Nad każdą ukończoną budowlą wisi lekki napis z jej nazwą. Nad budynkami, które coś robią, jest też przepis, np. piec „1 ruda + 1 węgiel = 1 sztabka”, cegielnia „1 glina + 1 piasek = 1 cegła” i warsztat „1 drewno = 1 deska”. Napisy są zawsze na wierzchu, nawet za drzewami.
 - **Naprawiony most na Mokradłach.** Po ukończeniu w trakcie gry kamienny most nie stawał się lądem: postać płynęła po nim zamiast iść, a robot nie umiał przez niego przejść. Działało to dopiero po ponownym uruchomieniu gry.
 

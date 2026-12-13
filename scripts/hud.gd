@@ -3,7 +3,7 @@
 extends CanvasLayer
 
 const Joystick = preload("res://scripts/joystick.gd")
-const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly"]
+const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly", "granit", "lod", "szklo"]
 
 var main: Node
 var joystick: Control
@@ -399,6 +399,14 @@ func show_voyage(options: Array) -> void:
 			_sync_modal()
 			main.sail_to(o.id), 100)
 		b.disabled = not o.enabled
+		if o.get("here", false):
+			# wyspa, na której stoisz: zielona ramka i dopisek
+			b.text = "Wyspa %d · %s\n(tu jesteś)" % [o.id, o.name]
+			var here := _box(Color(0.16, 0.40, 0.24), 16, 10)
+			here.border_color = Color(0.45, 0.90, 0.55)
+			here.set_border_width_all(4)
+			b.add_theme_stylebox_override("disabled", here)
+			b.add_theme_color_override("font_disabled_color", Color(0.85, 1.0, 0.88))
 		if o.enabled:
 			b.add_theme_stylebox_override("normal", _box(Color(0.95, 0.62, 0.15), 16, 10))
 			b.add_theme_stylebox_override("hover", _box(Color(1.0, 0.70, 0.25), 16, 10))
@@ -463,7 +471,8 @@ func show_banner(title: String, sub := "") -> void:
 	_banner_tween.set_parallel(true)
 	_banner_tween.tween_property(_banner, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_banner_tween.tween_property(_banner, "modulate:a", 1.0, 0.25)
-	_banner_tween.chain().tween_interval(2.6)
+	# czas na przeczytanie: co najmniej 5 s, dłużej przy długim podtytule
+	_banner_tween.chain().tween_interval(maxf(5.0, 3.0 + 0.045 * (title.length() + sub.length())))
 	_banner_tween.chain().tween_property(_banner, "modulate:a", 0.0, 0.6)
 	_banner_tween.chain().tween_callback(func(): _banner.visible = false)
 
@@ -474,7 +483,7 @@ func show_toast(text: String) -> void:
 		_toast_tween.kill()
 	_toast_panel.modulate.a = 1.0
 	_toast_tween = create_tween()
-	_toast_tween.tween_interval(2.4)
+	_toast_tween.tween_interval(4.0)
 	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.5)
 
 

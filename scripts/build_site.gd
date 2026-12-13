@@ -10,7 +10,7 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły", "koral": "Koral", "muszle": "Muszle", "perly": "Perły"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły", "koral": "Koral", "muszle": "Muszle", "perly": "Perły", "granit": "Granit", "lod": "Lód", "szklo": "Szkło"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
@@ -59,6 +59,10 @@ func _ready() -> void:
 		"smokehouse": _define_smokehouse()
 		"lantern": _define_lantern()
 		"stilt_harbor": _define_stilt_harbor()
+		"shelter": _define_shelter()
+		"glassworks": _define_glassworks()
+		"cable_car": _define_cable_car()
+		"lighthouse": _define_lighthouse()
 		_: _define_shack()
 
 
@@ -756,6 +760,176 @@ func _define_stilt_harbor() -> void:
 		{"name": "Pale", "cost": {"drewno": 18, "kamien": 8}, "blocks": piles},
 		{"name": "Pomost", "cost": {"drewno": 16, "muszle": 8}, "blocks": deck},
 		{"name": "Altana", "cost": {"liscie": 14, "koral": 6, "perly": 6}, "blocks": roof},
+	]
+
+
+# ---------- Wyspa 7: Mroźny Szczyt ----------
+
+const GRANITE_A := Color(0.66, 0.60, 0.60)
+const GRANITE_B := Color(0.58, 0.53, 0.54)
+const SNOW := Color(0.95, 0.97, 1.0)
+const GLASS := Color(0.70, 0.92, 0.98)
+
+
+func _granite(x: int, y: float, z: int) -> Color:
+	return GRANITE_A if (x * 3 + int(y) + z * 2) % 2 == 0 else GRANITE_B
+
+
+# Schronisko: granitowy cokół, ściany z bali, stromy dach przysypany śniegiem.
+func _define_shelter() -> void:
+	project_name = "Schronisko"
+	half_ext = Vector2(3.0, 2.0)
+	half_size = 3.0
+	done_text = ["Schronisko gotowe!", "Ciepło i sucho. Teraz huta szkła."]
+	var base := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			base.append({"pos": Vector3(x, 0.5, z), "color": _granite(x, 0, z)})
+	_sort_by_height(base)
+	var walls := []
+	var log1 := Color(0.50, 0.34, 0.20)
+	var log2 := Color(0.44, 0.29, 0.17)
+	for y in [1.5, 2.5, 3.5]:
+		for x in range(-3, 4):
+			for z in range(-2, 3):
+				if absi(x) != 3 and absi(z) != 2:
+					continue
+				if x == 0 and z == 2 and y < 3.0:
+					continue
+				if absi(x) == 2 and z == 2 and y == 2.5:
+					walls.append({"pos": Vector3(x, y, z), "color": Color(1.0, 0.85, 0.45)})   # ciepłe okna
+					continue
+				walls.append({"pos": Vector3(x, y, z), "color": log1 if int(y) % 2 == 0 else log2})
+	_sort_by_height(walls)
+	var roof := []
+	for i in 3:
+		for x in range(-4, 5):
+			for z in [-2 + i, 2 - i]:
+				roof.append({"pos": Vector3(x, 4.5 + i, z), "color": SNOW if i == 2 or (x + z) % 3 != 0 else Color(0.42, 0.28, 0.17)})
+	for x in range(-4, 5):
+		roof.append({"pos": Vector3(x, 7.5, 0), "color": SNOW})
+	for y in [5.5, 6.5, 7.5, 8.5]:
+		roof.append({"pos": Vector3(2, y, -1), "color": _granite(2, y, -1)})   # komin
+	_sort_by_height(roof)
+	stages = [
+		{"name": "Granitowy cokół", "cost": {"granit": 18}, "blocks": base},
+		{"name": "Ściany z bali", "cost": {"drewno": 20, "liscie": 6}, "blocks": walls},
+		{"name": "Dach i komin", "cost": {"drewno": 12, "granit": 8, "lod": 4}, "blocks": roof},
+	]
+
+
+# Huta szkła: granitowy piec z żarem, hala z oknami, wysoki komin.
+func _define_glassworks() -> void:
+	project_name = "Huta szkła"
+	half_ext = Vector2(2.5, 2.0)
+	half_size = 2.5
+	done_text = ["Huta szkła gotowa!", "Stań przy niej z piaskiem i węglem, a wytopisz szkło."]
+	var kiln := []
+	for x in range(-2, 0):
+		for z in range(-1, 2):
+			for y in [0.5, 1.5]:
+				kiln.append({"pos": Vector3(x, y, z), "color": _granite(x, y, z)})
+	kiln.append({"pos": Vector3(-1, 0.5, 2), "color": Color(1.0, 0.55, 0.15)})
+	kiln.append({"pos": Vector3(-2, 0.5, 2), "color": Color(1.0, 0.70, 0.25)})
+	_sort_by_height(kiln)
+	var hall := []
+	var wood := Color(0.48, 0.33, 0.20)
+	for x in range(0, 3):
+		for z in range(-2, 3):
+			if absi(z) == 2 or x == 2:
+				for y in [0.5, 1.5, 2.5]:
+					var win: bool = y == 1.5 and x == 2 and absi(z) == 1
+					hall.append({"pos": Vector3(x, y, z), "color": GLASS if win else wood})
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			hall.append({"pos": Vector3(x, 3.5, z), "color": SNOW if (x + z) % 2 == 0 else Color(0.85, 0.88, 0.94)})
+	_sort_by_height(hall)
+	var chimney := []
+	for y in [4.5, 5.5, 6.5, 7.5]:
+		chimney.append({"pos": Vector3(-2, y, -2), "color": _granite(-2, y, -2)})
+	chimney.append({"pos": Vector3(1, 0.5, 3), "color": GLASS})                    # gotowe tafle
+	chimney.append({"pos": Vector3(2, 0.5, 3), "color": GLASS.darkened(0.1)})
+	chimney.append({"pos": Vector3(-1, 0.5, 3), "color": Color(0.93, 0.84, 0.55)}) # piasek
+	_sort_by_height(chimney)
+	stages = [
+		{"name": "Piec", "cost": {"granit": 16, "wegiel": 6}, "blocks": kiln},
+		{"name": "Hala", "cost": {"drewno": 16, "granit": 8}, "blocks": hall},
+		{"name": "Komin", "cost": {"granit": 10, "piasek": 6}, "blocks": chimney},
+	]
+
+
+# Kolejka linowa nad zamarzniętą rzeką: dwie stacje na brzegach i liny; gondola jeździ po ukończeniu.
+func _define_cable_car() -> void:
+	project_name = "Kolejka linowa"
+	half_ext = Vector2(1.5, 4.5)
+	half_size = 1.5
+	solid = false
+	done_text = ["Kolejka linowa jeździ!", "Wejdź na stację, a gondola przewiezie cię nad lodem."]
+	var towers := []
+	for z in [-4, 4]:
+		for x in [-1, 1]:
+			for y in [0.5, 1.5, 2.5, 3.5]:
+				towers.append({"pos": Vector3(x, y, z), "color": _granite(x, y, z) if y < 2.0 else Color(0.42, 0.29, 0.17)})
+		for x in range(-1, 2):
+			towers.append({"pos": Vector3(x, 4.5, z), "color": Color(0.42, 0.29, 0.17)})
+	_sort_by_height(towers)
+	var cabin := []
+	for z in range(-3, 4):
+		cabin.append({"pos": Vector3(-1, 4.6, z), "color": Color(0.25, 0.25, 0.28)})   # liny
+		cabin.append({"pos": Vector3(1, 4.6, z), "color": Color(0.25, 0.25, 0.28)})
+	for z in [-4, 4]:
+		cabin.append({"pos": Vector3(0, 5.5, z), "color": Color(0.85, 0.20, 0.20)})   # dachy stacji
+	_sort_by_height(cabin)
+	stages = [
+		{"name": "Stacje", "cost": {"granit": 14, "drewno": 12}, "blocks": towers},
+		{"name": "Liny i gondola", "cost": {"drewno": 10, "szklo": 6, "lod": 4}, "blocks": cabin},
+	]
+
+
+# Latarnia morska: wysoka granitowa wieża w czerwone pasy, szklana laterna; światło obraca się po ukończeniu.
+func _define_lighthouse() -> void:
+	project_name = "Latarnia morska"
+	half_ext = Vector2(2.0, 2.0)
+	half_size = 2.0
+	done_text = ["Latarnia morska świeci!", ""]
+	var base := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			if absi(x) + absi(z) <= 3:
+				base.append({"pos": Vector3(x, 0.5, z), "color": _granite(x, 0, z)})
+	_sort_by_height(base)
+	var tower := []
+	var red := Color(0.85, 0.22, 0.20)
+	for y in [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5]:
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				if x == 0 and z == 0:
+					continue
+				tower.append({"pos": Vector3(x, y, z), "color": red if int(y) % 3 == 0 else SNOW})
+	_sort_by_height(tower)
+	var gallery := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			if absi(x) == 2 or absi(z) == 2:
+				gallery.append({"pos": Vector3(x, 9.5, z), "color": Color(0.30, 0.30, 0.34)})
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			gallery.append({"pos": Vector3(x, 9.5, z), "color": Color(0.40, 0.29, 0.18)})
+	_sort_by_height(gallery)
+	var lantern := []
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			lantern.append({"pos": Vector3(x, 10.5, z), "color": GLASS if not (x == 0 and z == 0) else Color(1.0, 0.92, 0.55)})
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			lantern.append({"pos": Vector3(x, 11.5, z), "color": red})
+	lantern.append({"pos": Vector3(0, 12.5, 0), "color": red.darkened(0.3)})
+	_sort_by_height(lantern)
+	stages = [
+		{"name": "Fundament", "cost": {"granit": 20}, "blocks": base},
+		{"name": "Wieża", "cost": {"granit": 18, "drewno": 6, "lod": 4}, "blocks": tower},
+		{"name": "Galeria", "cost": {"drewno": 10, "szklo": 4}, "blocks": gallery},
+		{"name": "Szklana laterna", "cost": {"szklo": 10, "wegiel": 4}, "blocks": lantern},
 	]
 
 

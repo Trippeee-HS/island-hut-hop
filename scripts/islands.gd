@@ -168,12 +168,49 @@ const ISLANDS := {
 		"items": ["drewno", "liscie", "kamien", "koral", "muszle", "perly"],
 		"site_done": ["Przystań ukończona!", "Rybaczka przypłynęła do laguny."],
 		"all_done": ["Koralowa Laguna ukończona!", "Nagroda Rybaczki: w wodzie poruszasz się tak szybko jak na lądzie."],
-		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 7 wkrótce.",
+		"next_hint": "Wejdź na pomost i popłyń na wyspę 7: Mroźny Szczyt.",
+	},
+	7: {
+		"name": "Mroźny Szczyt",
+		"seed": 7171,
+		"radius": 34.0,
+		"coast": [1.6, 5, 0.5],
+		"sand_band": 1.4,
+		"grass": [Color(0.93, 0.95, 0.98), Color(0.86, 0.90, 0.96)],
+		"shore": [Color(0.80, 0.84, 0.88), Color(0.74, 0.78, 0.84)],   # oblodzony, szary brzeg
+		"side": Color(0.62, 0.64, 0.70),
+		"snow": true,
+		"pier_dir": Vector2(0.2, 0.98),
+		# zamarznięta rzeka: cienki lód, nie da się po nim przejść; przeprawa kolejką linową
+		"stream": {"z0": -6.0, "amp": 3.0, "freq": 0.09, "half_width": 2.6, "frozen": true},
+		"peaks": [[Vector2(-25, -13), 7.0, 9], [Vector2(23, -16), 7.5, 10], [Vector2(-22, 13), 5.0, 6], [Vector2(25, 11), 5.5, 7], [Vector2(-12, -27), 4.5, 6]],
+		"fog": 0.004,
+		"fog_color": Color(0.80, 0.86, 0.95),
+		"sky": Color(0.55, 0.70, 0.86),
+		"start_pos": Vector3(0, 0, 14),
+		"chest_pos": Vector3(-3, 0, 17),
+		"sites": [
+			{"id": "shelter", "project": "shelter", "pos": Vector3(-7, 0, 9)},
+			{"id": "glassworks", "project": "glassworks", "pos": Vector3(10, 0, 8)},
+			{"id": "bridge", "project": "cable_car", "pos": Vector3(0, 0, -6)},
+			{"id": "lighthouse", "project": "lighthouse", "pos": Vector3(4, 0, -26)},
+		],
+		"goals": ["shelter", "glassworks", "bridge", "lighthouse"],
+		"resources": [["big_tree", 2, ""], ["big_rock", 2, "south"], ["sand", 7, "south"], ["coal", 6, "south"], ["coal", 3, "north"],
+			["ice", 6, "south"], ["ice", 5, "north"], ["rock", 8, "south"], ["rock", 5, "north"], ["tree", 20, ""], ["bush", 7, ""]],
+		"items": ["drewno", "liscie", "granit", "lod", "piasek", "wegiel", "szklo"],
+		# huta szkła: 1 piasek + 1 węgiel = 1 szkło
+		"stations": [{"site": "glassworks", "in": ["piasek", "wegiel"], "out": "szklo", "at": "przy hucie szkła", "one": "szkło",
+			"stat": "glass", "sfx": "stone", "tool": "pickaxe", "verb": "wytopisz",
+			"where": {"piasek": "nabierz go z kopczyków na brzegu", "wegiel": "wykop go z czarnych skał"}}],
+		"site_done": ["Latarnia morska świeci!", "Latarnik zamieszkał na Mroźnym Szczycie."],
+		"all_done": ["Mroźny Szczyt ukończony!", "Nagroda Latarnika: plecak mieści o 8 więcej każdego surowca."],
+		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 8 wkrótce.",
 	},
 }
 
 # Wyspy, które pokazujemy jako „wkrótce” na mapie rejsów.
-const COMING := {7: "Mroźny Szczyt"}
+const COMING := {8: "Wyspa Wiatrów"}
 
 
 static func get_island(id: int) -> Dictionary:
