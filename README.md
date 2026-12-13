@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.14** (prototyp: wyspy 1–4)
+**Aktualna wersja: 0.14** (prototyp: wyspy 1–5)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -54,6 +54,14 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 ## Historia wersji
 
 ### 0.14
+- **Nowa wyspa 5: Rzeczne Mokradła.** Największa z dotychczasowych wysp: przez środek płynie szeroka rzeka, wokół są stawy z liliami i pałkami wodnymi, rosną wierzby.
+  - Do zbudowania są kolejno: kładka na palach, cegielnia, kamienny most i młyn wodny.
+  - Kładka odsłania trzcinę.
+  - W cegielni wypala się cegły: 1 glina + 1 piasek = 1 cegła.
+  - Most otwiera północny brzeg.
+  - Koło młyna obraca się w stawie przy rzece.
+  - Po ukończeniu młyna pojawia się Młynarz. Od tej chwili pomocnik nosi 6 surowców naraz zamiast 3.
+  - Nowe surowce: trzcina, piasek i cegły. Doszły 4 nowe osiągnięcia.
 - **Robot wyznacza drogę.** Zamiast iść na wprost, szuka trasy po siatce wyspy (A*), omijając wodę, góry, budowle i drzewa.
   - Sam znajduje mostek na wyspie 3 i przechodzi nim w obie strony. Wcześniej stawał przy końcu mostka w drodze powrotnej.
   - Nie klinuje się już przy płotach ani między ciasno rosnącymi drzewami.

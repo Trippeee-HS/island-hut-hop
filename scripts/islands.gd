@@ -95,18 +95,57 @@ const ISLANDS := {
 			{"name": "Żelazne okucia i żagiel", "cost": {"sztabki": 6, "liscie": 12, "drewno": 6}}],
 		"boat_note": "Odbuduj łódź na końcu pomostu. Okucia zrobisz ze sztabek z pieca.",
 		"boat_done": ["Łódź odbudowana!", "Jest mocniejsza niż kiedyś. Teraz kuźnia."],
-		# trzeci element "mine" = złoża rudy przy kopalni, odsłaniane dopiero po jej zbudowaniu
-		"resources": [["big_rock", 3, ""], ["ore", 8, "mine"], ["coal", 8, ""], ["big_tree", 2, ""],
+		# trzeci element "@mine" = złoża rudy przy kopalni, odsłaniane dopiero po jej zbudowaniu
+		"resources": [["big_rock", 3, ""], ["ore", 8, "@mine"], ["coal", 8, ""], ["big_tree", 2, ""],
 			["tree", 16, ""], ["rock", 12, ""], ["bush", 8, ""]],
 		"items": ["drewno", "liscie", "kamien", "ruda", "wegiel", "sztabki"],
+		# piec: 1 ruda + 1 węgiel = 1 sztabka
+		"stations": [{"site": "furnace", "in": ["ruda", "wegiel"], "out": "sztabki", "at": "przy piecu", "one": "sztabka",
+			"stat": "ingots", "sfx": "stone", "tool": "pickaxe", "verb": "wytopisz",
+			"where": {"ruda": "wykop ją przy kopalni", "wegiel": "wykop go z czarnych skał"}}],
 		"site_done": ["Kamienny dom ukończony!", "Skaliste Wzgórza zdobyte."],
 		"all_done": ["Skaliste Wzgórza ukończone!", "Nagroda Kowala: zbierasz o 20% szybciej na wszystkich wyspach."],
-		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 5 wkrótce.",
+		"next_hint": "Wejdź na pomost i popłyń na wyspę 5: Rzeczne Mokradła.",
+	},
+	5: {
+		"name": "Rzeczne Mokradła",
+		"seed": 5555,
+		"radius": 28.0,
+		"coast": [1.5, 6, 0.4],
+		"sand_band": 1.3,
+		"grass": [Color(0.38, 0.56, 0.30), Color(0.33, 0.50, 0.27)],
+		"pier_dir": Vector2(0.35, 0.94),
+		# szeroka rzeka przez środek wyspy; północny brzeg dostępny po zbudowaniu mostu
+		"stream": {"z0": -1.0, "amp": 2.5, "freq": 0.11, "half_width": 2.0},
+		# stawy i rozlewiska (dno pod wodą, lilie, trzcina na brzegu)
+		"ponds": [[Vector2(-15, 13), 4.5], [Vector2(-21, -4), 3.0], [Vector2(16, 17), 3.0], [Vector2(-7, -17), 3.5], [Vector2(13.6, -2.2), 1.6]],
+		"marsh": true,
+		"fog": 0.006,
+		"flowers": 0.05,
+		"chest_pos": Vector3(-3, 0, 7),
+		"sites": [
+			{"id": "kladka", "project": "boardwalk", "pos": Vector3(-11, 0, 12)},
+			{"id": "brickworks", "project": "brickworks", "pos": Vector3(9, 0, 11)},
+			{"id": "bridge", "project": "stone_bridge", "pos": Vector3(2, 0, -0.5)},
+			{"id": "mill", "project": "mill", "pos": Vector3(11, 0, -6.5)},
+		],
+		"goals": ["kladka", "brickworks", "bridge", "mill"],
+		# "@kladka" = trzcina przy kładce, dostępna dopiero po jej zbudowaniu
+		"resources": [["big_tree", 2, ""], ["big_rock", 2, ""], ["reed", 10, "@kladka"], ["reed", 6, "north"],
+			["sand", 8, "south"], ["clay", 6, "south"], ["clay", 4, "north"], ["tree", 18, ""], ["rock", 10, ""], ["bush", 7, ""]],
+		"items": ["drewno", "liscie", "kamien", "glina", "piasek", "trzcina", "cegly"],
+		# cegielnia: 1 glina + 1 piasek = 1 cegła
+		"stations": [{"site": "brickworks", "in": ["glina", "piasek"], "out": "cegly", "at": "przy cegielni", "one": "cegła",
+			"stat": "bricks", "sfx": "dig", "tool": "shovel", "verb": "wypalisz",
+			"where": {"glina": "wykop ją łopatą z rudych kopców", "piasek": "nabierz go z żółtych kopczyków"}}],
+		"site_done": ["Młyn wodny ukończony!", "Młynarz zamieszkał nad rzeką."],
+		"all_done": ["Rzeczne Mokradła ukończone!", "Nagroda Młynarza: pomocnik nosi 6 surowców naraz zamiast 3."],
+		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 6 wkrótce.",
 	},
 }
 
 # Wyspy, które pokazujemy jako „wkrótce” na mapie rejsów.
-const COMING := {5: "Rzeczne Mokradła"}
+const COMING := {6: "Koralowa Laguna"}
 
 
 static func get_island(id: int) -> Dictionary:

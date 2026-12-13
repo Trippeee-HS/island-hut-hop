@@ -10,7 +10,7 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
@@ -51,6 +51,10 @@ func _ready() -> void:
 		"furnace": _define_furnace()
 		"forge": _define_forge()
 		"stone_house": _define_stone_house()
+		"boardwalk": _define_boardwalk()
+		"brickworks": _define_brickworks()
+		"stone_bridge": _define_stone_bridge()
+		"mill": _define_mill()
 		_: _define_shack()
 
 
@@ -407,6 +411,181 @@ func _define_stone_house() -> void:
 		{"name": "Ściany", "cost": {"kamien": 26, "drewno": 8}, "blocks": walls},
 		{"name": "Dach z łupka", "cost": {"drewno": 16, "kamien": 12}, "blocks": roof},
 		{"name": "Okucia i komin", "cost": {"sztabki": 10, "kamien": 8, "wegiel": 4}, "blocks": deco},
+	]
+
+
+# ---------- Wyspa 5: Rzeczne Mokradła ----------
+
+const BRICK_A := Color(0.72, 0.36, 0.26)
+const BRICK_B := Color(0.64, 0.30, 0.22)
+const THATCH_A := Color(0.80, 0.70, 0.40)
+const THATCH_B := Color(0.72, 0.62, 0.34)
+
+
+func _brick(x: int, y: float, z: int) -> Color:
+	return BRICK_A if (x + int(y) + z) % 2 == 0 else BRICK_B
+
+
+# Kładka na palach: pale wbite w mokradło i pomost z desek. Po niej się chodzi.
+func _define_boardwalk() -> void:
+	project_name = "Kładka na palach"
+	half_ext = Vector2(2.5, 1.5)
+	half_size = 2.5
+	solid = false
+	done_text = ["Kładka gotowa!", "Przy kładce można już ścinać trzcinę."]
+	var post := Color(0.40, 0.28, 0.17)
+	var posts := []
+	for x in [-2, 0, 2]:
+		for z in [-1, 1]:
+			for y in [-1.0, 0.0]:
+				posts.append({"pos": Vector3(x, y, z), "color": post})
+	_sort_by_height(posts)
+	var deck := []
+	var p1 := Color(0.70, 0.52, 0.32)
+	var p2 := Color(0.62, 0.45, 0.27)
+	for x in range(-2, 3):
+		for z in range(-1, 2):
+			deck.append({"pos": Vector3(x, -0.5, z), "color": p1 if (x + z) % 2 == 0 else p2})
+	for x in [-2, 2]:
+		deck.append({"pos": Vector3(x, 1.0, -1), "color": post})
+		deck.append({"pos": Vector3(x, 1.0, 1), "color": post})
+	deck.append({"pos": Vector3(2, 2.0, -1), "color": Color(0.95, 0.80, 0.35)})   # latarenka
+	deck.sort_custom(func(a, b): return a.pos.x < b.pos.x if a.pos.y == b.pos.y else a.pos.y < b.pos.y)
+	stages = [
+		{"name": "Pale", "cost": {"drewno": 16, "kamien": 6}, "blocks": posts},
+		{"name": "Pomost", "cost": {"drewno": 14, "liscie": 8}, "blocks": deck},
+	]
+
+
+# Cegielnia: gliniany piec w kształcie kopuły, wiata z trzciny i stos cegieł.
+func _define_brickworks() -> void:
+	project_name = "Cegielnia"
+	half_ext = Vector2(2.5, 2.0)
+	half_size = 2.5
+	done_text = ["Cegielnia gotowa!", "Stań przy niej z gliną i piaskiem, a wypalisz cegły."]
+	var clay := Color(0.70, 0.46, 0.32)
+	var clay2 := Color(0.62, 0.40, 0.28)
+	var kiln := []
+	for x in range(-2, 1):
+		for z in range(-1, 2):
+			kiln.append({"pos": Vector3(x, 0.5, z), "color": clay if (x + z) % 2 == 0 else clay2})
+	for x in range(-2, 1):
+		for z in range(-1, 2):
+			if x == -1 and z == 0:
+				continue
+			kiln.append({"pos": Vector3(x, 1.5, z), "color": clay if (x + z) % 2 == 1 else clay2})
+	kiln.append({"pos": Vector3(-1, 2.5, 0), "color": clay2})
+	kiln.append({"pos": Vector3(-1, 0.5, 2), "color": Color(1.0, 0.55, 0.15)})   # żar przy wejściu
+	_sort_by_height(kiln)
+	var shed := []
+	var post := Color(0.42, 0.29, 0.17)
+	for x in [0, 2]:
+		for z in [-1, 1]:
+			for y in [0.5, 1.5, 2.5]:
+				shed.append({"pos": Vector3(x + 0.0, y, z), "color": post})
+	for x in range(0, 3):
+		for z in range(-2, 3):
+			shed.append({"pos": Vector3(x, 3.5, z), "color": THATCH_A if (x + z) % 2 == 0 else THATCH_B})
+	for z in range(-1, 2):
+		shed.append({"pos": Vector3(1, 4.5, z), "color": THATCH_B})
+	_sort_by_height(shed)
+	var bricks := []
+	for x in [1, 2]:
+		for y in [0.5, 1.5]:
+			bricks.append({"pos": Vector3(x, y, 0), "color": _brick(x, y, 0)})
+	bricks.append({"pos": Vector3(-2, 0.5, 2), "color": Color(0.85, 0.78, 0.50)})   # piasek
+	bricks.append({"pos": Vector3(0, 0.5, 2), "color": clay})                        # glina
+	_sort_by_height(bricks)
+	stages = [
+		{"name": "Gliniany piec", "cost": {"glina": 16, "kamien": 10}, "blocks": kiln},
+		{"name": "Wiata z trzciny", "cost": {"drewno": 12, "trzcina": 14}, "blocks": shed},
+		{"name": "Pierwsze cegły", "cost": {"glina": 6, "piasek": 6}, "blocks": bricks},
+	]
+
+
+# Kamienny most nad rzeką: filary, przęsło z desek na łuku, ceglana balustrada. Po nim się chodzi.
+func _define_stone_bridge() -> void:
+	project_name = "Kamienny most"
+	half_ext = Vector2(2.0, 3.5)
+	half_size = 2.0
+	solid = false
+	done_text = ["Most gotowy!", "Północny brzeg rzeki stoi otworem."]
+	var piers := []
+	for z in [-3, -1, 1, 3]:
+		for x in [-1, 1]:
+			for y in [-1.0, 0.0]:
+				piers.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})
+	_sort_by_height(piers)
+	var deck := []
+	for z in range(-3, 4):
+		for x in [-1, 0, 1]:
+			deck.append({"pos": Vector3(x, -0.5, z), "color": _brick(x, 0, z)})
+	deck.sort_custom(func(a, b): return a.pos.z < b.pos.z)
+	var rail := []
+	for z in range(-3, 4):
+		for x in [-2, 2]:
+			rail.append({"pos": Vector3(x, 0.5, z), "color": _brick(x, 1, z)})
+	for z in [-3, 3]:
+		for x in [-2, 2]:
+			rail.append({"pos": Vector3(x, 1.5, z), "color": _stone(x, 1.5, z)})
+	rail.sort_custom(func(a, b): return a.pos.z < b.pos.z if a.pos.y == b.pos.y else a.pos.y < b.pos.y)
+	stages = [
+		{"name": "Filary", "cost": {"kamien": 18, "cegly": 6}, "blocks": piers},
+		{"name": "Przęsło", "cost": {"drewno": 14, "cegly": 10}, "blocks": deck},
+		{"name": "Balustrada", "cost": {"cegly": 8, "kamien": 6}, "blocks": rail},
+	]
+
+
+# Młyn wodny: ceglana podstawa, ściany z bali, dach z trzciny; koło wodne obraca się po ukończeniu.
+func _define_mill() -> void:
+	project_name = "Młyn wodny"
+	half_ext = Vector2(2.5, 2.5)
+	half_size = 2.5
+	done_text = ["Młyn wodny ukończony!", ""]
+	var base := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			base.append({"pos": Vector3(x, 0.5, z), "color": _brick(x, 0, z)})
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			if absi(x) == 2 or absi(z) == 2:
+				if not (x == 0 and z == 2):
+					base.append({"pos": Vector3(x, 1.5, z), "color": _brick(x, 1, z)})
+	_sort_by_height(base)
+	var walls := []
+	var log1 := Color(0.52, 0.36, 0.22)
+	var log2 := Color(0.46, 0.31, 0.18)
+	for y in [2.5, 3.5]:
+		for x in range(-2, 3):
+			for z in range(-2, 3):
+				if absi(x) != 2 and absi(z) != 2:
+					continue
+				if x == 0 and absi(z) == 2 and y == 2.5:
+					continue   # okna
+				walls.append({"pos": Vector3(x, y, z), "color": log1 if int(y) % 2 == 0 else log2})
+	_sort_by_height(walls)
+	var roof := []
+	for layer in [[3, 4.5], [2, 5.5], [1, 6.5]]:
+		var r: int = layer[0]
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if absi(x) == r or absi(z) == r or r == 1:
+					roof.append({"pos": Vector3(x, layer[1], z), "color": THATCH_A if (x + z + r) % 2 == 0 else THATCH_B})
+	roof.append({"pos": Vector3(0, 7.5, 0), "color": THATCH_B})
+	_sort_by_height(roof)
+	var wheel := []
+	for y in [0.5, 1.5]:
+		wheel.append({"pos": Vector3(2, y, 3), "color": log2})   # podpora osi koła
+	wheel.append({"pos": Vector3(0, 1.5, 2), "color": Color(0.40, 0.27, 0.15)})   # drzwi
+	wheel.append({"pos": Vector3(0, 2.5, -2), "color": Color(0.95, 0.85, 0.45)})  # okno
+	wheel.append({"pos": Vector3(-2, 0.5, 3), "color": Color(0.95, 0.94, 0.88)})  # worek mąki
+	wheel.append({"pos": Vector3(-1, 0.5, 3), "color": Color(0.92, 0.90, 0.82)})
+	_sort_by_height(wheel)
+	stages = [
+		{"name": "Ceglana podstawa", "cost": {"kamien": 16, "cegly": 10}, "blocks": base},
+		{"name": "Ściany", "cost": {"drewno": 18, "cegly": 8}, "blocks": walls},
+		{"name": "Dach z trzciny", "cost": {"trzcina": 20, "drewno": 8}, "blocks": roof},
+		{"name": "Koło wodne", "cost": {"drewno": 16, "kamien": 6}, "blocks": wheel},
 	]
 
 

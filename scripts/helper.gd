@@ -4,7 +4,7 @@ extends Node3D
 
 const Vox = preload("res://scripts/voxel.gd")
 const SPEED := 1.6           # od 0.11 wolniej
-const CARRY_MAX := 3
+const CARRY_MAX := 3        # od Młynarza (wyspa 5): 6
 
 var main: Node
 var state := "idle"          # idle, to_res, gather, to_chest, wait
@@ -62,6 +62,10 @@ func _ready() -> void:
 	add_child(tag)
 
 
+func carry_max() -> int:
+	return CARRY_MAX * 2 if int(main.stats.get("miller", 0)) > 0 else CARRY_MAX
+
+
 func _carried() -> int:
 	var n := 0
 	for k in carry:
@@ -111,11 +115,11 @@ func _process(delta: float) -> void:
 				_cd = interval
 				var got: String = target.hit()
 				if got != "":
-					var amount: int = mini(target.yield_amount, CARRY_MAX - _carried())
+					var amount: int = mini(target.yield_amount, carry_max() - _carried())
 					carry[got] = int(carry.get(got, 0)) + maxi(amount, 1)
 					main.helper_hit_fx(target, got, global_position)
 					_update_carry_cube(got)
-				if _carried() >= CARRY_MAX or not target.is_available():
+				if _carried() >= carry_max() or not target.is_available():
 					state = "to_chest"
 		"to_chest":
 			if _walk_to(main.chest_pos, 1.2, delta):
