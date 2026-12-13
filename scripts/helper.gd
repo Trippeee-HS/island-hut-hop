@@ -133,9 +133,16 @@ func _face(p: Vector3) -> void:
 
 # Idzie w stronę celu, omija przeszkody; zwraca true po dotarciu.
 func _walk_to(goal: Vector3, stop: float, delta: float) -> bool:
+	# przez strumień tylko mostem: najpierw punkt na mostku
+	var via: Vector3 = main.route_point(position, goal)
+	if via != goal:
+		goal = via
+		stop = 0.4
+	elif Vector2(goal.x - position.x, goal.z - position.z).length() <= stop:
+		return true
 	var to := Vector2(goal.x - position.x, goal.z - position.z)
 	if to.length() <= stop:
-		return true
+		return false
 	var step := to.normalized() * SPEED * delta
 	var np := Vector2(position.x + step.x, position.z + step.y)
 	np = main.push_out_point(np, 0.3, target)

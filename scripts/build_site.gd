@@ -10,7 +10,7 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
@@ -18,6 +18,8 @@ var stage := 0            # aktualny etap
 var delivered := {}       # ile dostarczono w aktualnym etapie
 var half_size := 2.5      # połowa szerokości podstawy (do kolizji)
 var half_ext := Vector2(2.5, 2.5)   # połowa wymiarów podstawy w X i Z
+var solid := true         # false dla mostu (po nim się chodzi)
+var done_text := ["Budowla ukończona!", ""]
 var project := "shack"    # "shack" (wyspa 1) albo "house" (wyspa 2); ustawiane przed dodaniem do sceny
 
 var _label: Label3D
@@ -39,13 +41,176 @@ func _ready() -> void:
 	_label.position = Vector3(0, 7.2, 0)
 	_label.visible = false   # cel pokazuje karta w interfejsie
 	add_child(_label)
-	if project == "house":
-		_define_house()
-	else:
-		_define_shack()
+	match project:
+		"house": _define_house()
+		"dryer": _define_dryer()
+		"bridge": _define_bridge()
+		"garden": _define_garden()
+		"herb_hut": _define_herb_hut()
+		_: _define_shack()
 
 
 # ---------- Definicja szałasu ----------
+
+# ---------- Wyspa 3: Grzybowy Las ----------
+
+func _sort_by_height(arr: Array) -> void:
+	arr.sort_custom(func(a, b):
+		if a.pos.y != b.pos.y:
+			return a.pos.y < b.pos.y
+		return a.pos.x + a.pos.z * 0.3 < b.pos.x + b.pos.z * 0.3)
+
+
+# Suszarnia ziół: drewniana rama 5 x 3, dach ze strzechy, półki i pęczki ziół.
+func _define_dryer() -> void:
+	project_name = "Suszarnia ziół"
+	half_ext = Vector2(2.5, 1.5)
+	half_size = 2.5
+	done_text = ["Suszarnia gotowa!", "Teraz zbuduj mostek nad strumieniem."]
+	var log1 := Color(0.50, 0.33, 0.19)
+	var log2 := Color(0.44, 0.29, 0.16)
+	var frame := []
+	for x in [-2, 0, 2]:
+		for z in [-1, 1]:
+			for y in [0.5, 1.5, 2.5]:
+				frame.append({"pos": Vector3(x, y, z), "color": log1 if int(y) % 2 == 0 else log2})
+	for x in range(-2, 3):
+		for z in [-1, 1]:
+			frame.append({"pos": Vector3(x, 3.5, z), "color": log2})
+	_sort_by_height(frame)
+	var top := []
+	for x in range(-2, 3):
+		for z in range(-1, 2):
+			top.append({"pos": Vector3(x, 4.5, z), "color": Color(0.80, 0.70, 0.38) if (x + z) % 2 == 0 else Color(0.72, 0.62, 0.32)})
+	for x in [-1, 1]:
+		top.append({"pos": Vector3(x, 1.5, 0), "color": Color(0.75, 0.56, 0.34)})          # półki
+	for x in [-1, 0, 1]:
+		top.append({"pos": Vector3(x, 2.5, 0), "color": Color(0.42, 0.62, 0.30) if x != 0 else Color(0.62, 0.42, 0.55)})   # pęczki
+	_sort_by_height(top)
+	stages = [
+		{"name": "Rama", "cost": {"drewno": 14, "kamien": 6}, "blocks": frame},
+		{"name": "Dach i półki", "cost": {"drewno": 8, "liscie": 10, "grzyby": 6}, "blocks": top},
+	]
+
+
+# Mostek nad strumieniem: pale, pomost i poręcze. Po nim się chodzi (nie jest przeszkodą).
+func _define_bridge() -> void:
+	project_name = "Mostek"
+	half_ext = Vector2(2.5, 2.5)
+	half_size = 2.5
+	solid = false
+	done_text = ["Mostek gotowy!", "Drugi brzeg stoi otworem: zioła i żywica czekają."]
+	var post := Color(0.42, 0.28, 0.16)
+	var plank := Color(0.74, 0.55, 0.34)
+	var plank2 := Color(0.66, 0.48, 0.29)
+	var posts := []
+	for x in [-2, 2]:
+		for z in [-2, 0, 2]:
+			for y in [-1.0, 0.0]:
+				posts.append({"pos": Vector3(x, y, z), "color": post})
+	_sort_by_height(posts)
+	var deck := []
+	for z in range(-2, 3):
+		for x in range(-1, 2):
+			deck.append({"pos": Vector3(x, -0.5, z), "color": plank if (x + z) % 2 == 0 else plank2})
+	for x in [-2, 2]:
+		for z in range(-2, 3):
+			deck.append({"pos": Vector3(x, 1.0, z), "color": post})
+	_sort_by_height(deck)
+	stages = [
+		{"name": "Pale", "cost": {"drewno": 12, "kamien": 10}, "blocks": posts},
+		{"name": "Pomost i poręcze", "cost": {"drewno": 16, "liscie": 6}, "blocks": deck},
+	]
+
+
+# Ogród: płot, grządki ze ścieżką z kamieni, sadzonki ziół.
+func _define_garden() -> void:
+	project_name = "Ogród"
+	half_ext = Vector2(3.5, 2.5)
+	half_size = 3.5
+	done_text = ["Ogród założony!", "Ostatnia budowla: chata zielarki."]
+	var fence := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			if abs(x) != 3 and abs(z) != 2:
+				continue
+			if x == 0 and z == 2:
+				continue   # furtka
+			fence.append({"pos": Vector3(x, 0.5, z), "color": Color(0.62, 0.44, 0.26) if (x + z) % 2 == 0 else Color(0.55, 0.38, 0.22)})
+	fence.sort_custom(func(a, b): return atan2(a.pos.z, a.pos.x) < atan2(b.pos.z, b.pos.x))
+	var beds := []
+	for x in range(-2, 3):
+		for z in [-1, 1]:
+			beds.append({"pos": Vector3(x, 0.5, z), "color": Color(0.32, 0.22, 0.14)})
+		beds.append({"pos": Vector3(x, 0.5, 0), "color": Color(0.66, 0.66, 0.68)})
+	beds.sort_custom(func(a, b): return a.pos.x < b.pos.x)
+	var plants := []
+	var pc := [Color(0.40, 0.72, 0.30), Color(0.62, 0.42, 0.75), Color(0.95, 0.85, 0.30), Color(0.35, 0.62, 0.28)]
+	for x in range(-2, 3):
+		for z in [-1, 1]:
+			plants.append({"pos": Vector3(x, 1.5, z), "color": pc[(x + 2 + (z + 1)) % pc.size()]})
+	plants.sort_custom(func(a, b): return a.pos.x < b.pos.x)
+	stages = [
+		{"name": "Płot", "cost": {"drewno": 14}, "blocks": fence},
+		{"name": "Grządki", "cost": {"kamien": 8, "liscie": 10, "grzyby": 6}, "blocks": beds},
+		{"name": "Sadzonki", "cost": {"ziola": 12, "liscie": 4}, "blocks": plants},
+	]
+
+
+# Chata zielarki: kamienny fundament, ściany z bali, dach z mchu, komin i doniczki z ziołami.
+func _define_herb_hut() -> void:
+	project_name = "Chata zielarki"
+	half_ext = Vector2(2.5, 2.5)
+	half_size = 2.5
+	done_text = ["Chata zielarki ukończona!", ""]
+	var stone := Color(0.55, 0.56, 0.56)
+	var moss_stone := Color(0.45, 0.55, 0.40)
+	var log1 := Color(0.46, 0.31, 0.18)
+	var log2 := Color(0.40, 0.27, 0.15)
+	var found := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			found.append({"pos": Vector3(x, 0.5, z), "color": moss_stone if (x * 3 + z) % 4 == 0 else stone})
+	_sort_by_height(found)
+	var walls := []
+	for y in [1.5, 2.5, 3.5]:
+		for x in range(-2, 3):
+			for z in range(-2, 3):
+				if abs(x) != 2 and abs(z) != 2:
+					continue
+				if x == 0 and z == 2 and y < 3.0:
+					continue   # drzwi
+				if (x == -2 or x == 2) and z == 0 and y == 2.5:
+					continue   # okna
+				walls.append({"pos": Vector3(x, y, z), "color": log1 if int(y) % 2 == 1 else log2})
+	_sort_by_height(walls)
+	var roof := []
+	var moss := [Color(0.28, 0.48, 0.24), Color(0.34, 0.56, 0.28), Color(0.24, 0.42, 0.22)]
+	for layer in [[3, 4.5], [2, 5.5], [1, 6.5]]:
+		var r: int = layer[0]
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if abs(x) == r or abs(z) == r or r == 1:
+					roof.append({"pos": Vector3(x, layer[1], z), "color": moss[(x + z + r) % 3]})
+	roof.append({"pos": Vector3(0, 7.5, 0), "color": moss[1]})
+	_sort_by_height(roof)
+	var deco := []
+	for y in [5.5, 6.5, 7.5, 8.5]:
+		deco.append({"pos": Vector3(1, y, -1), "color": stone})        # komin
+	deco.append({"pos": Vector3(0, 1.5, 2), "color": Color(0.55, 0.30, 0.45)})   # drzwi
+	deco.append({"pos": Vector3(0, 2.5, 2), "color": Color(0.55, 0.30, 0.45)})
+	for pos in [Vector3(-2, 2.5, 0), Vector3(2, 2.5, 0)]:
+		deco.append({"pos": pos, "color": Color(0.95, 0.85, 0.45)})    # okna z ciepłym światłem
+	for pos in [Vector3(-1, 0.5, 3), Vector3(1, 0.5, 3)]:
+		deco.append({"pos": pos, "color": Color(0.62, 0.42, 0.75)})    # doniczki z ziołami
+	_sort_by_height(deco)
+	stages = [
+		{"name": "Fundament", "cost": {"kamien": 14, "zywica": 4}, "blocks": found},
+		{"name": "Ściany", "cost": {"drewno": 18, "zywica": 6}, "blocks": walls},
+		{"name": "Dach z mchu", "cost": {"liscie": 16, "ziola": 8}, "blocks": roof},
+		{"name": "Komin i zioła", "cost": {"kamien": 8, "grzyby": 8, "ziola": 6}, "blocks": deco},
+	]
+
 
 # ---------- Drewniany dom (wyspa 2): 7 x 5 klocków, dach dwuspadowy ----------
 

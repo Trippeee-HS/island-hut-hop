@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.11** (prototyp: wyspy 1–2)
+**Aktualna wersja: 0.12** (prototyp: wyspy 1–3)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,18 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.12
+- **Nowa wyspa 3: Grzybowy Las.** Jest większa od poprzednich, mglista, z olbrzymimi grzybami.
+  - Przez środek płynie strumień, który dzieli las na dwie części.
+  - Do zbudowania są 4 budowle: suszarnia, mostek, ogród ziołowy i chata zielarki.
+  - Dopiero mostek otwiera drogę na północny brzeg.
+  - Nowe surowce: grzyby, zioła i żywica ze starych sosen.
+  - Po ukończeniu chaty pojawia się Zielarka. Od tej chwili surowce na wyspie odrastają 2× szybciej.
+  - Doszły 4 nowe osiągnięcia.
+- **Naprawiony zapis przy zmianie wysp.** Wcześniej po powrocie na poprzednią wyspę budowle trzeba było stawiać od nowa. Teraz postęp każdej wyspy jest zapisywany osobno. Zapisy zepsute przez ten błąd same się naprawiają: ukończone wcześniej budowle wracają.
+- **Robot zbiera różne surowce.** Bierze ten surowiec, którego w skrzynce jest najmniej, i najpierw to, czego potrzebuje bieżąca budowla. Każdy surowiec ma w skrzynce swój limit, więc skrzynka nie zapcha się samym drewnem.
+- **Nowy podtytuł na ekranie startowym:** „Zbieraj · Buduj · Odkrywaj wyspy”, na ciemnym tle dla lepszej czytelności.
 
 ### 0.11
 - **Animacja wczytywania:** zaraz po uruchomieniu pokazuje się logo „Island Hut Hop!” z podskakującymi klockami i podpisem „by Trippeee”. Ekran ładowania systemu też ma to logo zamiast domyślnego. Dotknięcie pomija animację.

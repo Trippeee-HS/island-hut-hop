@@ -3,7 +3,7 @@
 extends CanvasLayer
 
 const Joystick = preload("res://scripts/joystick.gd")
-const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski"]
+const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica"]
 
 var main: Node
 var joystick: Control
@@ -658,10 +658,19 @@ func _build_title() -> void:
 		head.add_child(l)
 		if line == "Island Hut":
 			_title_label = l
-	var sub := _label(30, "Zbuduj szałas · Napraw łódź · Płyń dalej")
+	# podtytuł na ciemnej „pigułce”, żeby był czytelny na tle wyspy
+	var sub_box := CenterContainer.new()
+	sub_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(sub_box)
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", _box(Color(0.03, 0.07, 0.15, 0.72), 22, 8))
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub_box.add_child(pill)
+	var sub := _label(30, "Zbieraj · Buduj · Odkrywaj wyspy")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
-	head.add_child(sub)
+	sub.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+	sub.add_theme_constant_override("outline_size", 10)
+	pill.add_child(sub)
 
 	var foot := VBoxContainer.new()
 	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
