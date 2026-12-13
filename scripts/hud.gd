@@ -441,6 +441,14 @@ func _build_banner() -> void:
 
 func show_banner(title: String, sub := "") -> void:
 	_banner_title.text = title
+	# długi tytuł (np. „Kamienny dom ukończony!”): zmniejsz czcionkę, żeby zmieścił się w ekranie
+	var max_w: float = get_viewport().get_visible_rect().size.x * 0.92 - 44.0
+	var fsize := 76
+	var font: Font = _banner_title.get_theme_font("font")
+	while fsize > 34 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > max_w:
+		fsize -= 2
+	_banner_title.add_theme_font_size_override("font_size", fsize)
+	_banner_title.add_theme_constant_override("outline_size", int(22.0 * fsize / 76.0))
 	_banner_sub.text = sub
 	_banner.visible = true
 	_banner.pivot_offset = Vector2(340, 100)
