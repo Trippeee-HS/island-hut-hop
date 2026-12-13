@@ -8,7 +8,7 @@ const ISLANDS := {
 	1: {
 		"name": "Plaża Rozbitka",
 		"seed": 2026,
-		"radius": 13.0,
+		"radius": 15.0,
 		"sand_band": 2.6,
 		"grass": [Color(0.42, 0.72, 0.30), Color(0.37, 0.66, 0.27)],
 		"pier_dir": Vector2(0.55, 0.83),
@@ -23,9 +23,9 @@ const ISLANDS := {
 	2: {
 		"name": "Zielona Dolina",
 		"seed": 777,
-		"radius": 15.0,
+		"radius": 18.0,
 		"coast": [1.3, 3, 0.8],                    # falisty brzeg z trzema zatoczkami
-		"pond": [Vector2(-9.0, -8.0), 2.4],        # staw z liliami
+		"pond": [Vector2(-11.0, -9.0), 2.6],        # staw z liliami
 		"path": true,                              # kamienna ścieżka od domu do pomostu
 		"flowers": 0.16,                           # łąka: więcej kwiatów
 		"sand_band": 1.7,
@@ -35,7 +35,7 @@ const ISLANDS := {
 		"project": "house",
 		"goals": ["workbench", "site"],
 		"items": ["drewno", "liscie", "kamien", "glina", "len", "deski"],
-		"workbench_pos": Vector3(6.5, 0, 1.5),
+		"workbench_pos": Vector3(7.5, 0, 3.0),   # przed domem, na otwartej łące
 		"site_done": ["Dom ukończony!", "Stolarz wprowadził się do doliny."],
 		"all_done": ["Zielona Dolina ukończona!", "Stolarz robi deski 2× szybciej. Kolejne wyspy w następnych wersjach."],
 	},

@@ -1072,15 +1072,20 @@ func _refresh_upgrades() -> bool:
 			continue
 		var lvl: int = main.levels[u.id]
 		var max_lvl: int = u.values.size() - 1
-		# pomocnik: poziom 0 = niezatrudniony, więc liczymy od 0
-		var shown := lvl if u.id == "pomocnik" else lvl + 1
-		var shown_max := max_lvl if u.id == "pomocnik" else max_lvl + 1
-		r.name.text = "%s · poziom %d/%d" % [u.name, shown, shown_max]
+		r.name.text = "%s · poziom %d/%d" % [u.name, lvl, max_lvl]
 		if lvl >= max_lvl:
 			r.effect.text = "%s: %s (maks.)" % [u.stat, main.fmt_value(u, u.values[lvl])]
 			r.cost.text = ""
 			r.button.disabled = true
 			r.button.text = "Maks."
+			continue
+		if lvl >= main.level_cap(u.id):
+			# kolejne poziomy wymagają dalszej wyspy
+			r.effect.text = "%s: %s" % [u.stat, main.fmt_value(u, u.values[lvl])]
+			r.cost.text = "Kolejne poziomy po dotarciu na wyspę %d." % main.next_unlock_island(u.id)
+			r.cost.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
+			r.button.disabled = true
+			r.button.text = "Wyspa %d" % main.next_unlock_island(u.id)
 			continue
 		var cost: Dictionary = u.costs[lvl]
 		var ok: bool = main.can_afford(cost)

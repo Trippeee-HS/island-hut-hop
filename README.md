@@ -54,6 +54,13 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 ## Historia wersji
 
 ### 0.10 (w przygotowaniu)
+- **Ulepszenia postaci przebudowane:** każde ma 10 poziomów z mniejszymi krokami.
+  - Plecak 12 → 30 miejsc, narzędzia 0,90 → 0,57 s, buty 3,5 → 5,0, płetwy 3 → 7 m, Pomocnik AI 3,2 → 1,4 s.
+  - Poziomy blokują wyspy: na Plaży Rozbitka 1–3, od Zielonej Doliny 4–6, od wyspy 3 do 8, od wyspy 4 do 10 (Pomocnik: 1–4 w Dolinie, 5–7 od wyspy 3, 8–10 od wyspy 4).
+  - Od poziomu 4 koszty wymagają surowców z Doliny (deski, glina, len).
+  - Stare poziomy z zapisu przeliczają się na nową skalę, ale nie wyżej niż pozwala odwiedzona wyspa. Surowce w plecaku zostają.
+- **Większe wyspy przy tej samej liczbie surowców:** Plaża Rozbitka ma promień 15, Zielona Dolina 18.
+- **Warsztat i Stolarz** stoją na otwartej łące przed domem. Wokół nich i między nimi a kamerą nie rosną drzewa ani skały, które by je zasłaniały.
 - Aktualizacja w grze pokazuje rozmiar pliku do pobrania: na przycisku („Aktualizuj do … (45,2 MB)”), w oknie aktualizacji i w trakcie pobierania („18,1 MB / 45,2 MB”).
 
 ### 0.09

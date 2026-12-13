@@ -89,31 +89,32 @@ const SMALL_PROJECTS := {
 const ZOOM_MIN := 0.55
 const ZOOM_MAX := 1.6
 
-# Ulepszenia: wartości na kolejnych poziomach i koszt przejścia na następny.
-# Plecak ma osobny limit na każdy surowiec, więc drewno nie zablokuje miejsca na kamień.
-const UPGRADES := [
+# Ulepszenia: 10 poziomów każde, małe kroki. Koszty liczy _build_upgrades().
+# Poziomy są blokowane wyspami: na wyspie 1 tylko 1–3, od wyspy 2 do 6, od 3 do 8, od 4 do 10.
+const UPGRADE_DEFS := [
 	{"id": "plecak", "name": "Plecak", "stat": "Miejsce na surowiec", "unit": " szt.",
-		"values": [12, 16, 22, 28, 35],
-		"costs": [{"drewno": 8, "liscie": 6}, {"drewno": 12, "liscie": 10, "kamien": 6},
-			{"drewno": 16, "liscie": 14, "kamien": 12}, {"drewno": 22, "liscie": 18, "kamien": 16}]},
+		"values": [12, 13, 14, 15, 17, 19, 21, 23, 25, 27, 30],
+		"bases": [{"drewno": 6, "liscie": 4}, {"len": 5, "deski": 5, "liscie": 6}, {"len": 8, "deski": 8, "glina": 6}]},
 	{"id": "narzedzia", "name": "Narzędzia", "stat": "Uderzenie co", "unit": " s",
-		"values": [0.90, 0.74, 0.60, 0.50, 0.40],
-		"costs": [{"kamien": 6, "drewno": 4}, {"kamien": 10, "drewno": 8},
-			{"kamien": 14, "drewno": 12}, {"kamien": 18, "drewno": 16}]},
+		"values": [0.90, 0.86, 0.82, 0.78, 0.75, 0.72, 0.69, 0.66, 0.63, 0.60, 0.57],
+		"bases": [{"kamien": 5, "drewno": 3}, {"kamien": 7, "deski": 5, "glina": 4}, {"kamien": 10, "deski": 8, "glina": 8}]},
 	{"id": "buty", "name": "Buty", "stat": "Prędkość", "unit": "",
-		"values": [3.5, 4.0, 4.6, 5.2, 5.8],   # start o 30% wolniej niż w 0.05
-		"costs": [{"liscie": 6, "drewno": 3}, {"liscie": 10, "drewno": 6},
-			{"liscie": 12, "kamien": 6}, {"liscie": 16, "kamien": 10}]},
+		"values": [3.5, 3.65, 3.8, 3.95, 4.1, 4.25, 4.4, 4.55, 4.7, 4.85, 5.0],
+		"bases": [{"liscie": 5, "drewno": 3}, {"len": 6, "liscie": 6}, {"len": 9, "deski": 6}]},
 	{"id": "pletwy", "name": "Płetwy", "stat": "Zasięg pływania", "unit": " m",
-		"values": [3.0, 5.0, 7.0],
-		"costs": [{"liscie": 8, "drewno": 6}, {"liscie": 12, "drewno": 10, "kamien": 6}]},
-	# Pomocnik AI: dostępny od wyspy 2, drogi; poziomy skracają czas jednego uderzenia
+		"values": [3.0, 3.4, 3.8, 4.2, 4.6, 5.0, 5.4, 5.8, 6.2, 6.6, 7.0],
+		"bases": [{"liscie": 6, "drewno": 4}, {"len": 6, "liscie": 8}, {"len": 9, "glina": 6}]},
+	# Pomocnik AI: od wyspy 2; poziom 0 = niezatrudniony
 	{"id": "pomocnik", "name": "Pomocnik AI", "stat": "Zbiera co", "unit": " s", "requires_island": 2,
-		"values": [0.0, 3.0, 2.2, 1.5],
-		"costs": [{"deski": 12, "kamien": 12, "glina": 10, "len": 8},
-			{"deski": 20, "glina": 16, "len": 12},
-			{"deski": 26, "kamien": 22, "glina": 20}]},
+		"values": [0.0, 3.2, 3.0, 2.8, 2.6, 2.4, 2.2, 2.0, 1.8, 1.6, 1.4],
+		"first": {"deski": 12, "kamien": 12, "glina": 10, "len": 8},
+		"bases": [{"deski": 9, "kamien": 9, "glina": 7}, {"deski": 12, "glina": 12, "len": 9}, {"deski": 15, "glina": 15, "len": 12}]},
 ]
+# Do którego poziomu można ulepszać, zależnie od najdalszej odwiedzonej wyspy.
+const LEVEL_CAPS := {1: 3, 2: 6, 3: 8, 4: 10}
+const HELPER_CAPS := {1: 0, 2: 4, 3: 7, 4: 10}
+
+var UPGRADES := []   # gotowe ulepszenia z kosztami (budowane w _ready)
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -211,6 +212,7 @@ var _gps := []                  # strzałki "GPS" na ziemi
 
 
 func _ready() -> void:
+	UPGRADES = _build_upgrades()
 	_load_settings()
 	sfx = Sfx.new()
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -346,8 +348,8 @@ func _make_island() -> void:
 	# ścieżka z placu budowy w stronę pomostu
 	var path_a := Vector2(SITE_POS.x, SITE_POS.z + 3.5)
 	var path_b: Vector2 = (cfg.pier_dir as Vector2).normalized() * (ISLAND_R - 1.0)
-	for x in range(-20, 21):
-		for z in range(-20, 21):
+	for x in range(-24, 25):
+		for z in range(-24, 25):
 			var v := Vector2(x, z)
 			var d := v.length() + _rng.randf_range(-0.7, 0.7) - float(coast[0]) * sin(int(coast[1]) * atan2(z, x) + float(coast[2]))
 			if d > ISLAND_R:
@@ -560,6 +562,15 @@ func _make_resources() -> void:
 				continue
 			if absf(p.x - SITE_POS.x) < site.half_ext.x + 1.8 and absf(p.y - SITE_POS.z) < site.half_ext.y + 1.8:
 				continue
+			# wolne miejsce wokół warsztatu (ze Stolarzem) i skrzynki
+			if _wb_pos != Vector3.INF:
+				if p.distance_to(Vector2(_wb_pos.x, _wb_pos.z)) < 5.5:
+					continue
+				# pas między warsztatem a kamerą (kamera patrzy od strony +Z): nic, co by go zasłaniało
+				if absf(p.x - _wb_pos.x) < 3.5 and p.y > _wb_pos.z - 1.0 and p.y < _wb_pos.z + 9.0:
+					continue
+			if p.distance_to(Vector2(chest_pos.x, chest_pos.z)) < 2.6:
+				continue
 			var ok := true
 			for q in taken:
 				if p.distance_to(q) < 2.1:
@@ -763,7 +774,9 @@ func _make_decor() -> void:
 		if _pier_cells.has(cell) or _path.has(cell):
 			continue
 		var p := Vector3(cell.x, 0, cell.y)
-		if absf(p.x - SITE_POS.x) < 3.4 and absf(p.z - SITE_POS.z) < 3.4:
+		if absf(p.x - SITE_POS.x) < site.half_ext.x + 0.9 and absf(p.z - SITE_POS.z) < site.half_ext.y + 0.9:
+			continue
+		if _wb_pos != Vector3.INF and Vector2(p.x - _wb_pos.x, p.z - _wb_pos.z).length() < 2.8:
 			continue
 		if _near_resource(p, 1.0):
 			continue
@@ -821,6 +834,46 @@ func _make_arrow() -> void:
 
 # ---------- Ulepszenia (używane też przez HUD) ----------
 
+# Koszt k-tego zakupu: surowce z „pasma” (1–3: wyspa 1, 4–6: wyspa 2, 7–10: później),
+# rosną z każdym poziomem i nie przekraczają tego, co zmieści plecak na danym etapie.
+static func _build_upgrades() -> Array:
+	var out := []
+	for d in UPGRADE_DEFS:
+		var u: Dictionary = d.duplicate(true)
+		var costs := []
+		for k in range(1, u.values.size()):
+			if k == 1 and u.has("first"):
+				costs.append(u.first)
+				continue
+			var band := 0 if k <= 3 else (1 if k <= 6 else 2)
+			var band_start: int = [1, 4, 7][band]
+			var cap: int = 12 if k <= 3 else (16 if k <= 6 else (22 if k <= 8 else 26))
+			var c := {}
+			for item in u.bases[band]:
+				c[item] = clampi(roundi(float(u.bases[band][item]) * (1.0 + 0.3 * (k - band_start))), 1, cap)
+			costs.append(c)
+		u["costs"] = costs
+		out.append(u)
+	return out
+
+
+# Najwyższy poziom, jaki można teraz kupić (zależy od najdalszej odwiedzonej wyspy).
+func level_cap(id: String) -> int:
+	var far := 1
+	for v in visited:
+		far = maxi(far, int(v))
+	var caps: Dictionary = HELPER_CAPS if id == "pomocnik" else LEVEL_CAPS
+	return int(caps.get(mini(far, 4), 10))
+
+
+func next_unlock_island(id: String) -> int:
+	var caps: Dictionary = HELPER_CAPS if id == "pomocnik" else LEVEL_CAPS
+	for isl in [1, 2, 3, 4]:
+		if int(caps[isl]) > levels[id]:
+			return isl
+	return 0
+
+
 func _upg(id: String) -> Dictionary:
 	for u in UPGRADES:
 		if u.id == id:
@@ -848,7 +901,7 @@ func can_afford(cost: Dictionary) -> bool:
 func fmt_value(u: Dictionary, v: float, with_unit := true) -> String:
 	if u.id == "pomocnik" and v <= 0.0:
 		return "brak"
-	var n := "%.2f" % v if u.id == "narzedzia" else ("%.1f" % v if u.id in ["buty", "pomocnik"] else "%d" % int(v))
+	var n := "%.2f" % v if u.id in ["narzedzia", "buty"] else ("%.1f" % v if u.id in ["pomocnik", "pletwy"] else "%d" % int(v))
 	var unit: String = str(u.unit).strip_edges()
 	return n + ("\u00a0" + unit if with_unit and unit != "" else "")
 
@@ -863,7 +916,7 @@ func cost_text(cost: Dictionary) -> String:
 func buy_upgrade(id: String) -> void:
 	var u := _upg(id)
 	var lvl: int = levels[id]
-	if lvl >= u.values.size() - 1 or not can_afford(u.costs[lvl]):
+	if lvl >= u.values.size() - 1 or lvl >= level_cap(id) or not can_afford(u.costs[lvl]):
 		return
 	for item in u.costs[lvl]:
 		inventory[item] -= int(u.costs[lvl][item])
@@ -878,10 +931,10 @@ func buy_upgrade(id: String) -> void:
 	player.bounce()
 	_warned = ""
 	_mark_dirty(true)
-	if id == "pomocnik":
-		hud.show_toast("Pomocnik AI zatrudniony!" if levels[id] == 1 else "Pomocnik AI: poziom %d!" % levels[id])
+	if id == "pomocnik" and levels[id] == 1:
+		hud.show_toast("Pomocnik AI zatrudniony!")
 	else:
-		hud.show_toast("%s: poziom %d!" % [u.name, levels[id] + 1])
+		hud.show_toast("%s: poziom %d/%d!" % [u.name, levels[id], u.values.size() - 1])
 	hud.refresh()
 
 
@@ -1827,7 +1880,7 @@ func save_game() -> void:
 	if site and site.project == cfg.project:
 		st.site_stage = site.stage
 		st.site_delivered = site.delivered
-	var data := {"version": GAME_VERSION, "save_version": 2, "island": island, "visited": visited,
+	var data := {"version": GAME_VERSION, "save_version": 3, "island": island, "visited": visited,
 		"inventory": inventory, "levels": levels, "islands": island_state,
 		"stats": stats, "achievements": achievements}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -1843,6 +1896,29 @@ func _read_save() -> Dictionary:
 	return data if data is Dictionary else {}
 
 
+# Zapisy sprzed 0.10 miały 3–5 dużych poziomów ulepszeń. Przeliczamy je na nową skalę
+# (najbliższy nowy poziom o tej samej lub mniejszej sile), nie wyżej niż pozwala wyspa.
+func _migrate_levels_v3() -> void:
+	var old := {"plecak": [12, 16, 22, 28, 35], "narzedzia": [0.90, 0.74, 0.60, 0.50, 0.40],
+		"buty": [3.5, 4.0, 4.6, 5.2, 5.8], "pletwy": [3.0, 5.0, 7.0], "pomocnik": [0.0, 3.0, 2.2, 1.5]}
+	for id in levels:
+		var ov: Array = old[id]
+		var old_v: float = float(ov[clampi(levels[id], 0, ov.size() - 1)])
+		var vals: Array = _upg(id).values
+		var lower_better: bool = id in ["narzedzia", "pomocnik"]
+		var new_lvl := 0
+		for i in vals.size():
+			var v: float = float(vals[i])
+			if id == "pomocnik" and old_v <= 0.0:
+				break
+			var ok: bool = (v >= old_v - 0.001) if lower_better else (v <= old_v + 0.001)
+			if ok:
+				new_lvl = i
+		if id == "pomocnik" and old_v > 0.0:
+			new_lvl = maxi(new_lvl, 1)
+		levels[id] = mini(new_lvl, maxi(level_cap(id), 0 if id == "pomocnik" and old_v <= 0.0 else 1))
+
+
 func _load_game(data: Dictionary) -> void:
 	if not data.is_empty():
 		for k in inventory:
@@ -1854,6 +1930,8 @@ func _load_game(data: Dictionary) -> void:
 			visited.append(int(v))
 		if not visited.has(1):
 			visited.append(1)
+		if int(data.get("save_version", 1)) < 3:
+			_migrate_levels_v3()
 		for k in data.get("stats", {}):
 			stats[k] = int(data.stats[k])
 		achievements = []
