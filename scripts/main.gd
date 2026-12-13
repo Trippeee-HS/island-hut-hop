@@ -73,7 +73,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.15"
+const GAME_VERSION := "0.16"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -332,6 +332,8 @@ func _ready() -> void:
 		_open_bridge()
 	if island == 3 and sites["hut"].is_complete():
 		_spawn_npc(false)
+	for sid in sites:
+		_label_site(sid)
 	for lid in _locked_nodes:
 		if sites[lid].is_complete():
 			_unlock_site(lid, false)
@@ -648,6 +650,58 @@ func _set_workbench(stage: int) -> void:
 	_workbench.add_child(Vox.cube(dark, Vector3(-0.35, 1.05, 0), Vector3(0.22, 0.14, 0.08)))
 	for i in 4:
 		_workbench.add_child(Vox.cube(Color(0.80, 0.60, 0.38), Vector3(1.35, 0.1 + i * 0.13, 0.6), Vector3(0.5, 0.12, 1.2)))
+	_make_tag(_workbench, Vector3(0, 2.6, 0), "Warsztat stolarski", "1 drewno = 1 deska")
+
+
+# Lekki podpis nad budynkiem: nazwa i (dla budynków, które coś robią) mniejsza linijka z przepisem.
+func _make_tag(parent: Node3D, pos: Vector3, title: String, sub := "") -> Node3D:
+	var tag := Node3D.new()
+	tag.name = "Podpis"
+	tag.position = pos
+	parent.add_child(tag)
+	var l := Label3D.new()
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.text = title
+	l.font_size = 46
+	l.pixel_size = 0.016
+	l.modulate = Color(1, 1, 1, 0.88)
+	l.outline_size = 16
+	l.outline_modulate = Color(0.04, 0.06, 0.10, 0.75)
+	l.no_depth_test = true   # zawsze na wierzchu (drzewa za budynkiem go nie zasłaniają)
+	l.render_priority = 120
+	l.outline_render_priority = 119
+	tag.add_child(l)
+	if sub != "":
+		var l2 := Label3D.new()
+		l2.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l2.text = sub
+		l2.font_size = 34
+		l2.pixel_size = 0.016
+		l2.modulate = Color(1.0, 0.88, 0.45, 0.95)
+		l2.outline_size = 18
+		l2.outline_modulate = Color(0.04, 0.06, 0.10, 0.9)
+		l2.position = Vector3(0, -0.72, 0)
+		l2.no_depth_test = true
+		l2.render_priority = 120
+		l2.outline_render_priority = 119
+		tag.add_child(l2)
+	return tag
+
+
+# Podpisy nad ukończonymi budowlami (stacje przetwórcze dostają też przepis).
+func _label_site(id: String, animate := false) -> void:
+	var bs: Node3D = sites[id]
+	if not bs.is_complete() or bs.has_node("Podpis"):
+		return
+	var sub := ""
+	for st in stations():
+		if st.site == id:
+			sub = recipe_text(st)
+	var top: float = maxf(bs.built_top, 2.0) + (1.2 if sub != "" else 0.8)
+	var tag := _make_tag(bs, Vector3(0, top, 0), bs.project_name, sub)
+	if animate:
+		tag.scale = Vector3(0.1, 0.1, 0.1)
+		create_tween().tween_property(tag, "scale", Vector3.ONE, 0.5).set_delay(1.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # Stolarz: mieszkaniec Zielonej Doliny po ukończeniu domu.
@@ -2498,9 +2552,11 @@ func _was_built(id: String) -> bool:
 
 
 func _on_site_built(id: String) -> void:
+	_label_site(id, true)
 	stat_flag("done_%d_%s" % [island, id], true)
+	if id == "bridge":
+		_open_bridge()   # mostek (wyspa 3) i kamienny most (wyspa 5): po ukończeniu jest lądem
 	if sites[id].project == "bridge":
-		_open_bridge()
 		stat_flag("bridge")
 	if sites[id].project == "herb_hut":
 		stat_flag("herb_hut")
