@@ -10,7 +10,7 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły", "koral": "Koral", "muszle": "Muszle", "perly": "Perły", "granit": "Granit", "lod": "Lód", "szklo": "Szkło"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły", "koral": "Koral", "muszle": "Muszle", "perly": "Perły", "granit": "Granit", "lod": "Lód", "szklo": "Szkło", "lupek": "Łupek", "piora": "Pióra", "plotno": "Płótno"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
@@ -63,6 +63,10 @@ func _ready() -> void:
 		"glassworks": _define_glassworks()
 		"cable_car": _define_cable_car()
 		"lighthouse": _define_lighthouse()
+		"loom": _define_loom()
+		"sailmaker": _define_sailmaker()
+		"windmill": _define_windmill()
+		"shipyard": _define_shipyard()
 		_: _define_shack()
 
 
@@ -933,6 +937,164 @@ func _define_lighthouse() -> void:
 	]
 
 
+# ---------- Wyspa 8: Wyspa Wiatrów ----------
+
+const SLATE_A := Color(0.36, 0.40, 0.48)
+const SLATE_B := Color(0.30, 0.34, 0.42)
+const CANVAS := Color(0.94, 0.90, 0.80)
+const TIMBER := Color(0.52, 0.36, 0.22)
+const TIMBER2 := Color(0.45, 0.30, 0.18)
+
+
+func _slate(x: int, y: float, z: int) -> Color:
+	return SLATE_A if (x + int(y) + z) % 2 == 0 else SLATE_B
+
+
+# Dom tkacza z krosnem: podłoga, rama krosna z naciągniętym płótnem, dach z łupka.
+func _define_loom() -> void:
+	project_name = "Krosno"
+	half_ext = Vector2(2.5, 2.0)
+	half_size = 2.5
+	done_text = ["Krosno gotowe!", "Stań przy nim z lnem, a utkasz płótno."]
+	var floor_b := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			floor_b.append({"pos": Vector3(x, 0.5, z), "color": TIMBER if (x + z) % 2 == 0 else TIMBER2})
+	_sort_by_height(floor_b)
+	var frame := []
+	for x in [-2, 2]:
+		for y in [1.5, 2.5, 3.5]:
+			for z in [-2, 2]:
+				frame.append({"pos": Vector3(x, y, z), "color": TIMBER2})
+	for x in [-1, 0, 1]:
+		frame.append({"pos": Vector3(x, 1.5, 0), "color": TIMBER})        # rama krosna
+		frame.append({"pos": Vector3(x, 2.5, 0), "color": CANVAS})        # płótno
+	frame.append({"pos": Vector3(1, 1.5, 1), "color": Color(0.86, 0.82, 0.62)})   # snopek lnu
+	_sort_by_height(frame)
+	var roof := []
+	for i in 3:
+		for x in range(-3, 4):
+			for z in [-2 + i, 2 - i]:
+				roof.append({"pos": Vector3(x, 4.5 + i, z), "color": _slate(x, i, z)})
+	for x in range(-3, 4):
+		roof.append({"pos": Vector3(x, 7.5, 0), "color": SLATE_B})
+	_sort_by_height(roof)
+	stages = [
+		{"name": "Podłoga", "cost": {"drewno": 14, "lupek": 6}, "blocks": floor_b},
+		{"name": "Rama krosna", "cost": {"drewno": 12, "len": 8}, "blocks": frame},
+		{"name": "Dach z łupka", "cost": {"lupek": 12, "drewno": 6}, "blocks": roof},
+	]
+
+
+# Pracownia żaglomistrza: długi stół, rozwieszone żagle, łupkowy dach.
+func _define_sailmaker() -> void:
+	project_name = "Pracownia żaglomistrza"
+	half_ext = Vector2(3.0, 2.0)
+	half_size = 3.0
+	done_text = ["Pracownia żaglomistrza gotowa!", "Pora na wiatrak na wzgórzu."]
+	var walls := []
+	for y in [0.5, 1.5, 2.5]:
+		for x in range(-3, 4):
+			for z in range(-2, 3):
+				if absi(x) != 3 and z != -2:
+					continue
+				walls.append({"pos": Vector3(x, y, z), "color": _slate(x, y, z) if y < 1.0 else (TIMBER if (x + int(y)) % 2 == 0 else TIMBER2)})
+	_sort_by_height(walls)
+	var table := []
+	for x in range(-2, 3):
+		table.append({"pos": Vector3(x, 0.5, 0), "color": TIMBER})
+		table.append({"pos": Vector3(x, 1.1, 0), "color": CANVAS})
+	for z in [-1, 0, 1]:
+		table.append({"pos": Vector3(-2, 2.5, z), "color": CANVAS})           # rozwieszony żagiel
+	table.append({"pos": Vector3(2, 1.5, 1), "color": Color(0.95, 0.95, 0.92)})   # pióra w kałamarzu
+	_sort_by_height(table)
+	var roof := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			roof.append({"pos": Vector3(x, 3.5, z), "color": _slate(x, 3, z)})
+	for x in range(-3, 4):
+		for z in range(-1, 2):
+			roof.append({"pos": Vector3(x, 4.5, z), "color": _slate(x, 4, z)})
+	_sort_by_height(roof)
+	stages = [
+		{"name": "Ściany", "cost": {"drewno": 16, "lupek": 8}, "blocks": walls},
+		{"name": "Stół do szycia", "cost": {"plotno": 8, "piora": 6}, "blocks": table},
+		{"name": "Dach", "cost": {"lupek": 10, "drewno": 8}, "blocks": roof},
+	]
+
+
+# Wiatrak: kamienna podstawa, drewniana wieża; śmigła obracają się po ukończeniu (main.gd).
+func _define_windmill() -> void:
+	project_name = "Wiatrak"
+	half_ext = Vector2(2.0, 2.0)
+	half_size = 2.0
+	done_text = ["Wiatrak się kręci!", "Ostatnia budowla: stocznia przy pomoście."]
+	var base := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			if absi(x) + absi(z) <= 3:
+				base.append({"pos": Vector3(x, 0.5, z), "color": _slate(x, 0, z)})
+				if absi(x) + absi(z) >= 2:
+					base.append({"pos": Vector3(x, 1.5, z), "color": _slate(x, 1, z)})
+	_sort_by_height(base)
+	var tower := []
+	for y in [2.5, 3.5, 4.5, 5.5, 6.5]:
+		var r := 1 if y < 5.0 else 1
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if absi(x) == r or absi(z) == r:
+					tower.append({"pos": Vector3(x, y, z), "color": TIMBER if int(y) % 2 == 0 else TIMBER2})
+	_sort_by_height(tower)
+	var cap := []
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			cap.append({"pos": Vector3(x, 7.5, z), "color": Color(0.75, 0.25, 0.20)})
+	cap.append({"pos": Vector3(0, 8.5, 0), "color": Color(0.75, 0.25, 0.20)})
+	cap.append({"pos": Vector3(0, 6.5, 2), "color": TIMBER2})   # oś śmigieł
+	_sort_by_height(cap)
+	stages = [
+		{"name": "Kamienna podstawa", "cost": {"lupek": 18}, "blocks": base},
+		{"name": "Wieża", "cost": {"drewno": 18, "lupek": 8}, "blocks": tower},
+		{"name": "Śmigła z płótna", "cost": {"plotno": 10, "drewno": 10}, "blocks": cap},
+	]
+
+
+# Stocznia: pochylnia schodząca do wody, dźwig z belek i magazyn; po niej buduje się większą łódź.
+func _define_shipyard() -> void:
+	project_name = "Stocznia"
+	half_ext = Vector2(3.0, 2.5)
+	half_size = 3.0
+	done_text = ["Stocznia gotowa!", ""]
+	var slip := []
+	for z in range(-2, 3):
+		for x in [-1, 0, 1]:
+			slip.append({"pos": Vector3(x, 0.5 if z < 1 else 0.0, z), "color": TIMBER if (x + z) % 2 == 0 else TIMBER2})
+	_sort_by_height(slip)
+	var crane := []
+	for y in [1.5, 2.5, 3.5, 4.5]:
+		crane.append({"pos": Vector3(-3, y, -2), "color": TIMBER2})
+	for x in range(-3, 1):
+		crane.append({"pos": Vector3(x, 5.5, -2), "color": TIMBER})
+	crane.append({"pos": Vector3(0, 4.5, -2), "color": Color(0.30, 0.30, 0.32)})   # hak
+	_sort_by_height(crane)
+	var store := []
+	for x in [2, 3]:
+		for z in [-2, -1, 0]:
+			for y in [0.5, 1.5]:
+				store.append({"pos": Vector3(x, y, z), "color": _slate(x, y, z) if y < 1.0 else TIMBER})
+	for x in [2, 3]:
+		for z in [-2, -1, 0]:
+			store.append({"pos": Vector3(x, 2.5, z), "color": SLATE_B})
+	store.append({"pos": Vector3(2, 0.5, 1), "color": CANVAS})            # bele płótna
+	store.append({"pos": Vector3(3, 0.5, 1), "color": Color(0.95, 0.95, 0.92)})
+	_sort_by_height(store)
+	stages = [
+		{"name": "Pochylnia", "cost": {"drewno": 20, "lupek": 10}, "blocks": slip},
+		{"name": "Dźwig", "cost": {"drewno": 14, "liscie": 8}, "blocks": crane},
+		{"name": "Magazyn", "cost": {"plotno": 8, "piora": 6, "lupek": 8}, "blocks": store},
+	]
+
+
 # ---------- Drewniany dom (wyspa 2): 7 x 5 klocków, dach dwuspadowy ----------
 
 func _define_house() -> void:
@@ -1169,11 +1331,29 @@ func _finish_stage() -> void:
 			_announce = false
 			build_finished.emit()
 		project_completed.emit()
+		_update_plot()
 	else:
 		_spawn_ghosts()
 
 
+# Niebieska płyta pod placem budowy, dopóki budowla nie jest ukończona.
+var _plot: MeshInstance3D
+func _update_plot() -> void:
+	if is_complete():
+		if _plot:
+			_plot.queue_free()
+			_plot = null
+		return
+	if _plot:
+		return
+	_plot = Vox.cube(Color.WHITE, Vector3(0, 0.03, 0), Vector3(half_ext.x * 2.0 + 0.6, 0.06, half_ext.y * 2.0 + 0.6))
+	_plot.material_override = Vox.ghost_mat()
+	_plot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_plot)
+
+
 func _spawn_ghosts() -> void:
+	_update_plot()
 	_nodes = []
 	_shown = 0
 	for info in stages[stage].blocks:
@@ -1188,6 +1368,7 @@ func restore(p_stage: int, p_delivered: Dictionary) -> void:
 	for child in get_children():
 		if child is MeshInstance3D:
 			child.queue_free()
+	_plot = null
 	stage = clampi(p_stage, 0, stages.size())
 	delivered = p_delivered.duplicate()
 	built_top = 0.0
@@ -1198,6 +1379,8 @@ func restore(p_stage: int, p_delivered: Dictionary) -> void:
 	if not is_complete():
 		_spawn_ghosts()
 		_reveal(false)
+	else:
+		_update_plot()
 	_update_label()
 
 

@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.16** (prototyp: wyspy 1–7 z 10)
+**Aktualna wersja: 0.17** (prototyp: wyspy 1–8 z 10)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,20 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.17
+- **Nowa wyspa 8: Wyspa Wiatrów.** Wietrzna łąka z klifami, sosnami wygiętymi przez wiatr i krążącymi mewami.
+  - Do zbudowania są kolejno: krosno, pracownia żaglomistrza, wiatrak, stocznia i na końcu **większa łódź**.
+  - W krośnie tka się płótno: 1 len = 1 płótno.
+  - Śmigła wiatraka obracają się po zbudowaniu.
+  - Większą łódź buduje się na pochylni stoczni. Po zwodowaniu stoi przy pomoście na każdej wyspie i płynie 2× szybciej.
+  - Pojawia się też Żaglomistrz.
+  - Nowe surowce: łupek, pióra (z gniazd mew przy klifach) i płótno. Doszły 4 nowe osiągnięcia.
+- **Nowy górny pasek.** Pokazuje tylko surowce bieżącej wyspy, jako jeden rząd kafelków z ikonką i liczbą. Pełny kafelek ma czerwoną ramkę, a dotknięcie pokazuje nazwę. Cały plecak jest pod nowym przyciskiem „Plecak” na dole.
+- **Kompaktowa karta celu**: tytuł i surowce w dwóch linijkach. Podpowiedź pokazuje się jako dymek na dole, gdy się zmienia.
+- **Niebieska poświata planowanych budowli**: pulsujący zarys i płyta pod placem budowy, dobrze widoczne także na śniegu.
+- **Granit jest twardy**: trzeba w niego uderzyć 2 razy na każdą sztukę.
+- **Lód tnie się nożem**, z nową animacją cięcia, którą mają też inne surowce zbierane nożem.
 
 ### 0.16
 - **Nowa wyspa 7: Mroźny Szczyt.** Zaśnieżona wyspa z górami, padającym śniegiem i ośnieżonymi świerkami. Przez środek ciągnie się zamarznięta rzeka: lód jest za cienki, żeby po nim przejść.

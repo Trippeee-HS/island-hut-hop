@@ -15,6 +15,8 @@ var respawn_time := 25.0
 var radius := 0.8
 var bar_height := 1.6
 var yield_amount := 1        # ile surowca daje jedno uderzenie (wielki dąb: 4)
+var hits_per_unit := 1      # ile uderzeń na jedną sztukę (granit: 2)
+var _sub := 0
 var locked := false        # złoże czeka na kopalnię (niewidoczne, nie da się zbierać)
 var slow := 1.0              # mnożnik czasu uderzenia (wielki dąb: wolniej)
 var canopy := Vector2(3.5, 1.35)   # korona drzewa: wysokość środka i promień (do sprawdzania zasłaniania)
@@ -67,6 +69,16 @@ func set_locked(v: bool) -> void:
 func hit() -> String:
 	if hp <= 0:
 		return ""
+	# twardy surowiec (granit): kilka uderzeń na jedną sztukę
+	_sub += 1
+	if _sub < hits_per_unit:
+		_restart_tween()
+		_visual.scale = Vector3(1.06, 0.95, 1.06)
+		_visual.rotation.z = randf_range(-0.06, 0.06)
+		_tween.tween_property(_visual, "scale", Vector3.ONE, 0.15)
+		_tween.parallel().tween_property(_visual, "rotation", Vector3.ZERO, 0.2)
+		return ""
+	_sub = 0
 	hp -= 1
 	_restart_tween()
 	if hp > 0:

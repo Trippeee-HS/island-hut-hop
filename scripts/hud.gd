@@ -3,19 +3,19 @@
 extends CanvasLayer
 
 const Joystick = preload("res://scripts/joystick.gd")
-const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly", "granit", "lod", "szklo"]
+const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly", "granit", "lod", "szklo", "lupek", "piora", "plotno"]
 
 var main: Node
 var joystick: Control
 var ui: Control
 
 var _item_labels := {}
-var _item_bars := {}
 var _item_cells := {}
-var _item_grid: GridContainer
+var _item_flow: HFlowContainer
 var _goal_title: Label
 var _goal_rows := []
-var _goal_note: Label
+var _goal_flow: HFlowContainer
+var _last_note := ""
 var _toast_panel: PanelContainer
 var _toast: Label
 var _toast_tween: Tween
@@ -61,7 +61,7 @@ func build(p_main: Node) -> void:
 	_build_achievements()
 	_build_fade()
 	_build_update_button()
-	joystick.blockers = [_upg_button, _sail_button, _upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_button] + _late_blockers
+	joystick.blockers = [_upg_button, _bag_button, _sail_button, _upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_button] + _late_blockers
 
 
 # ---------- Wygląd ----------
@@ -155,86 +155,146 @@ func _build_top() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(top)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(col)
 
+	# 1) pasek: kafelki surowców tej wyspy (ikonka + liczba) oraz Plecak i Menu
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(panel)
-	panel.add_theme_stylebox_override("panel", _box(Color(0.08, 0.10, 0.16, 0.86), 18, 10))
+	panel.add_theme_stylebox_override("panel", _box(Color(0.08, 0.10, 0.16, 0.82), 18, 8))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
-	# siatka 3 kolumn: na wyspach z większą liczbą surowców robią się 2 rzędy
-	var grid := GridContainer.new()
-	_item_grid = grid
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 10)
-	row.add_child(grid)
+	_item_flow = HFlowContainer.new()
+	_item_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_item_flow.add_theme_constant_override("h_separation", 6)
+	_item_flow.add_theme_constant_override("v_separation", 8)
+	row.add_child(_item_flow)
 	for item in ITEMS:
-		var c := VBoxContainer.new()
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.add_theme_constant_override("separation", 4)
-		grid.add_child(c)
-		_item_cells[item] = c
-		# kolorowy kwadracik surowca + nazwa i licznik (mniejsza czcionka, żeby był oddech)
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 8)
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		c.add_child(line)
+		var chip := Button.new()
+		chip.custom_minimum_size = Vector2(74, 50)
+		chip.focus_mode = Control.FOCUS_NONE
+		chip.pressed.connect(func():
+			show_toast("%s: %d/%d" % [main.ITEM_NAMES[item], main.inventory[item], main.item_capacity()]))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 5)
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(hb)
 		var icon := Panel.new()
 		icon.custom_minimum_size = Vector2(18, 18)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var isb := _box(main.ITEM_COLORS[item], 5, 0)
-		isb.border_color = Color(1, 1, 1, 0.5)
+		var isb := _box(main.ITEM_COLORS[item], 6, 0)
+		isb.border_color = Color(1, 1, 1, 0.55)
 		isb.set_border_width_all(2)
 		icon.add_theme_stylebox_override("panel", isb)
-		line.add_child(icon)
-		var l := _label(22)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.clip_text = true
-		line.add_child(l)
-		var b := _bar(10)
-		c.add_child(b)
+		hb.add_child(icon)
+		var l := _label(24)
+		hb.add_child(l)
+		_item_flow.add_child(chip)
+		_item_cells[item] = chip
 		_item_labels[item] = l
-		_item_bars[item] = b
-	var menu_btn := _button("Menu", open_menu, 64)
-	menu_btn.custom_minimum_size = Vector2(100, 64)
-	menu_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	menu_btn.add_theme_font_size_override("font_size", 24)
+		_late_blockers.append(chip)
+	var menu_btn := _button("Menu", open_menu, 50)
+	menu_btn.custom_minimum_size = Vector2(90, 50)
+	menu_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	menu_btn.add_theme_font_size_override("font_size", 22)
 	row.add_child(menu_btn)
 	joystick_blocker_late(menu_btn)
 
+	# 2) karta celu w dwóch linijkach: tytuł i surowce jako kafelki „5/12”
 	var goal := PanelContainer.new()
 	goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	goal.add_theme_stylebox_override("panel", _box(Color(0.08, 0.10, 0.16, 0.78), 18, 12))
+	goal.add_theme_stylebox_override("panel", _box(Color(0.08, 0.10, 0.16, 0.74), 16, 8))
 	col.add_child(goal)
 	var gcol := VBoxContainer.new()
 	gcol.add_theme_constant_override("separation", 6)
 	goal.add_child(gcol)
-	_goal_title = _label(28)
+	_goal_title = _label(24)
 	_goal_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
+	_goal_title.clip_text = true
 	gcol.add_child(_goal_title)
-	for i in 3:
-		var r := HBoxContainer.new()
-		r.add_theme_constant_override("separation", 14)
-		var l := _label(24)
-		l.custom_minimum_size = Vector2(230, 0)
-		var b := _bar(14)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		r.add_child(l)
-		r.add_child(b)
-		gcol.add_child(r)
-		_goal_rows.append({"row": r, "label": l, "bar": b})
-	_goal_note = _label(22)
-	_goal_note.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
-	_goal_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	gcol.add_child(_goal_note)
+	_goal_flow = HFlowContainer.new()
+	_goal_flow.add_theme_constant_override("h_separation", 18)
+	_goal_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gcol.add_child(_goal_flow)
+	for i in 4:
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 6)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon := Panel.new()
+		icon.custom_minimum_size = Vector2(18, 18)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(icon)
+		var l := _label(23)
+		hb.add_child(l)
+		_goal_flow.add_child(hb)
+		_goal_rows.append({"row": hb, "icon": icon, "label": l})
+	_build_bag()
+
+
+# Plecak: pełna lista surowców ze wszystkich wysp.
+var _bag_panel: PanelContainer
+var _bag_button: Button
+var _bag_grid: GridContainer
+func _build_bag() -> void:
+	_bag_panel = _center_panel(640, 820)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	_bag_panel.add_child(col)
+	var title := _label(40, "Plecak")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	_bag_grid = GridContainer.new()
+	_bag_grid.columns = 2
+	_bag_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bag_grid.add_theme_constant_override("h_separation", 24)
+	_bag_grid.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(_bag_grid)
+	col.add_child(_button("Zamknij", func():
+		_bag_panel.visible = false
+		_sync_modal()))
+
+
+func open_bag() -> void:
+	for c in _bag_grid.get_children():
+		c.queue_free()
+	var cap: int = main.item_capacity()
+	for item in ITEMS:
+		var n: int = main.inventory[item]
+		if n == 0 and not main.cfg.items.has(item):
+			continue
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		var icon := Panel.new()
+		icon.custom_minimum_size = Vector2(22, 22)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.add_theme_stylebox_override("panel", _box(main.ITEM_COLORS[item], 6, 0))
+		line.add_child(icon)
+		var l := _label(26, "%s %d/%d" % [main.ITEM_NAMES[item], n, cap])
+		if n >= cap:
+			l.add_theme_color_override("font_color", Color(1, 0.55, 0.5))
+		line.add_child(l)
+		c.add_child(line)
+		var b := _bar(8)
+		var ratio := float(n) / cap
+		b.value = ratio
+		b.add_theme_stylebox_override("fill", _bar_styles["ok" if ratio < 0.7 else ("warn" if ratio < 1.0 else "full")])
+		c.add_child(b)
+		_bag_grid.add_child(c)
+	_bag_panel.visible = true
+	_sync_modal()
 
 
 var _late_blockers := []
@@ -495,6 +555,14 @@ func _build_bottom() -> void:
 	_upg_button.offset_top = -112
 	_upg_button.offset_bottom = -26
 	ui.add_child(_upg_button)
+	# Plecak: pełna lista surowców ze wszystkich wysp (górny pasek pokazuje tylko tę wyspę)
+	_bag_button = _button("Plecak", open_bag, 86)
+	_bag_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_bag_button.offset_left = 300
+	_bag_button.offset_right = 490
+	_bag_button.offset_top = -112
+	_bag_button.offset_bottom = -26
+	ui.add_child(_bag_button)
 
 	_sail_button = _button("Wypłyń!", func(): main.start_voyage(), 100)
 	_sail_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -780,7 +848,7 @@ func _build_dim() -> void:
 
 
 func _modal_panels() -> Array:
-	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel, _voyage_panel, _ach_panel]
+	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel, _voyage_panel, _ach_panel, _bag_panel]
 
 
 func modal_open() -> bool:
@@ -1180,27 +1248,22 @@ func fade_to(alpha: float, duration: float, title := "", text := "") -> Tween:
 
 func refresh() -> void:
 	var cap: int = main.item_capacity()
-	var shown := 0
-	for item in ITEMS:
-		if main.cfg.items.has(item) or main.inventory[item] > 0:
-			shown += 1
-	# kompaktowo przy wielu surowcach: 4 kolumny i sama liczba (zapełnienie widać na pasku)
-	var compact := shown > 6
-	_item_grid.columns = 4 if compact else 3
-	_item_grid.add_theme_constant_override("h_separation", 10 if compact else 16)
+	# kafelki: tylko surowce tej wyspy; kolor liczby mówi o zapełnieniu
 	for item in ITEMS:
 		var n: int = main.inventory[item]
-		_item_cells[item].visible = main.cfg.items.has(item) or n > 0
-		_item_labels[item].text = ("%s %d" % [main.ITEM_NAMES[item], n]) if compact else ("%s %d/%d" % [main.ITEM_NAMES[item], n, cap])
-		_item_labels[item].add_theme_font_size_override("font_size", 19 if compact else 22)
-		_item_labels[item].get_parent().add_theme_constant_override("separation", 5 if compact else 8)
+		_item_cells[item].visible = main.cfg.items.has(item)
+		_item_labels[item].text = str(n)
 		var ratio := float(n) / cap
-		_item_bars[item].value = ratio
-		var style := "ok" if ratio < 0.7 else ("warn" if ratio < 1.0 else "full")
-		_item_bars[item].add_theme_stylebox_override("fill", _bar_styles[style])
-		_item_labels[item].add_theme_color_override("font_color", Color(1, 0.55, 0.5) if ratio >= 1.0 else Color.WHITE)
+		var col := Color.WHITE if ratio < 0.7 else (Color(1.0, 0.85, 0.35) if ratio < 1.0 else Color(1.0, 0.45, 0.40))
+		_item_labels[item].add_theme_color_override("font_color", col)
+		var sb := _box(Color(0.16, 0.19, 0.26, 0.95), 12, 6)
+		if ratio >= 1.0:
+			sb.border_color = Color(1.0, 0.40, 0.35)
+			sb.set_border_width_all(3)
+		for st in ["normal", "hover", "pressed"]:
+			_item_cells[item].add_theme_stylebox_override(st, sb)
 
-	# karta celu: aktualny projekt (szałas albo naprawa łodzi) z paskami surowców
+	# karta celu: tytuł i kafelki „5/12” (✓ gdy gotowe)
 	var goal: Dictionary = main.goal_info()
 	_goal_title.text = goal.title
 	var rows: Array = goal.rows
@@ -1211,10 +1274,16 @@ func refresh() -> void:
 			var item: String = rows[i][0]
 			var have: int = rows[i][1]
 			var need: int = rows[i][2]
-			r.label.text = "%s %d/%d" % [main.ITEM_NAMES[item], have, need]
-			r.bar.value = float(have) / need
-			r.bar.add_theme_stylebox_override("fill", _bar_styles["done" if have >= need else "goal"])
-	_goal_note.text = goal.note
+			var done := have >= need
+			r.label.text = "%s %d/%d%s" % [main.ITEM_NAMES[item], have, need, " ✓" if done else ""]
+			r.label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.60) if done else Color.WHITE)
+			r.icon.add_theme_stylebox_override("panel", _box(main.ITEM_COLORS[item], 5, 0))
+	_goal_flow.visible = not rows.is_empty()
+	# podpowiedź: dymek na dole, tylko gdy się zmienia
+	if goal.note != _last_note:
+		_last_note = goal.note
+		if goal.note != "" and not modal_open() and main.is_node_ready() and not main.in_title:
+			show_toast(goal.note)
 
 	var can_buy := _refresh_upgrades()
 	_upg_button.text = "Ulepszenia (!)" if can_buy else "Ulepszenia"

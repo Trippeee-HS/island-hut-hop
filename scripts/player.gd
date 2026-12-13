@@ -192,14 +192,22 @@ func animate(delta: float, moving: bool) -> void:
 	_legs[0].rotation.x = swing
 	_legs[1].rotation.x = -swing
 	_arm_l.rotation.x = lerpf(_arm_l.rotation.x, swing * 0.6, 0.3)
-	if strike:
+	if strike and tool_kind == "knife":
+		# cięcie nożem: ręka wyciągnięta przed siebie, piłuje na boki
+		_arm.rotation.x = lerpf(_arm.rotation.x, -1.25 + sin(work_phase * TAU * 2.0) * 0.15, 0.5)
+		_arm.rotation.z = sin(work_phase * TAU * 2.0) * 0.55
+		_model.rotation.x = lerpf(_model.rotation.x, 0.08, 0.3)
+	elif strike:
+		_arm.rotation.z = lerpf(_arm.rotation.z, 0.0, 0.4)
 		_arm.rotation.x = _strike_angle(work_phase)
 		# całe ciało lekko pochyla się przy uderzeniu
 		_model.rotation.x = lerpf(_model.rotation.x, 0.12 if work_phase > 0.85 or work_phase < 0.1 else -0.04, 0.35)
 	elif working:
+		_arm.rotation.z = lerpf(_arm.rotation.z, 0.0, 0.4)
 		_arm.rotation.x = -absf(sin(_t * 6.0)) * 1.4   # oddawanie surowców
 		_model.rotation.x = lerpf(_model.rotation.x, 0.0, 0.3)
 	else:
+		_arm.rotation.z = lerpf(_arm.rotation.z, 0.0, 0.4)
 		_arm.rotation.x = lerpf(_arm.rotation.x, -swing * 0.6, 0.3)
 		_model.rotation.x = lerpf(_model.rotation.x, 0.0, 0.3)
 	_model.position.y = absf(sin(_t * 12.0)) * 0.06 if moving else 0.0

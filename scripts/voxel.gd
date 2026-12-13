@@ -63,7 +63,8 @@ static func flat_mat(color: Color, priority := 0) -> StandardMaterial3D:
 static func ghost_mat() -> StandardMaterial3D:
 	if _ghost == null:
 		_ghost = StandardMaterial3D.new()
-		_ghost.albedo_color = Color(1, 1, 1, 0.22)
+		# niebieska poświata planowanych klocków (widoczna też na śniegu); alfa pulsuje w main.gd
+		_ghost.albedo_color = Color(0.35, 0.72, 1.0, 0.38)
 		_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_ghost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return _ghost

@@ -205,12 +205,44 @@ const ISLANDS := {
 			"where": {"piasek": "nabierz go z kopczyków na brzegu", "wegiel": "wykop go z czarnych skał"}}],
 		"site_done": ["Latarnia morska świeci!", "Latarnik zamieszkał na Mroźnym Szczycie."],
 		"all_done": ["Mroźny Szczyt ukończony!", "Nagroda Latarnika: plecak mieści o 8 więcej każdego surowca."],
-		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 8 wkrótce.",
+		"next_hint": "Wejdź na pomost i popłyń na wyspę 8: Wyspa Wiatrów.",
+	},
+	8: {
+		"name": "Wyspa Wiatrów",
+		"seed": 8282,
+		"radius": 37.0,
+		"coast": [2.0, 6, 1.3],
+		"sand_band": 1.2,
+		"grass": [Color(0.52, 0.68, 0.34), Color(0.46, 0.62, 0.30)],
+		"side": Color(0.45, 0.42, 0.40),
+		"pier_dir": Vector2(0.5, 0.86),
+		# klify wzdłuż północnego i zachodniego brzegu; na nich gniazda mew
+		"peaks": [[Vector2(-31, -10), 6.0, 7], [Vector2(-27, -24), 7.0, 8], [Vector2(-10, -33), 6.0, 7], [Vector2(10, -33), 6.5, 8], [Vector2(28, -20), 6.0, 7], [Vector2(-33, 6), 5.0, 6]],
+		"windy": true,
+		"flowers": 0.05,
+		"start_pos": Vector3(4, 0, 18),
+		"chest_pos": Vector3(0, 0, 21),
+		"sites": [
+			{"id": "loom", "project": "loom", "pos": Vector3(-8, 0, 12)},
+			{"id": "sailmaker", "project": "sailmaker", "pos": Vector3(8, 0, 10)},
+			{"id": "windmill", "project": "windmill", "pos": Vector3(-14, 0, -10)},
+			{"id": "shipyard", "project": "shipyard", "pos": Vector3(16, 0, 22)},
+		],
+		"goals": ["loom", "sailmaker", "windmill", "shipyard", "bigboat"],
+		"resources": [["big_tree", 2, ""], ["big_rock", 2, ""], ["nest", 9, "cliff"], ["flax", 14, ""], ["tree", 18, ""], ["rock", 12, ""], ["bush", 7, ""]],
+		"items": ["drewno", "liscie", "lupek", "len", "piora", "plotno"],
+		# krosno: 1 len = 1 płótno
+		"stations": [{"site": "loom", "in": ["len"], "out": "plotno", "at": "przy krośnie", "one": "płótno",
+			"stat": "cloth", "sfx": "place", "tool": "knife", "verb": "utkasz",
+			"where": {"len": "zetnij go nożem na łące"}}],
+		"site_done": ["Stocznia gotowa!", "Na pochylni czeka szkielet większej łodzi."],
+		"all_done": ["Wyspa Wiatrów ukończona!", "Nagroda Żaglomistrza: większa łódź płynie 2× szybciej na wszystkie wyspy."],
+		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 9 wkrótce.",
 	},
 }
 
 # Wyspy, które pokazujemy jako „wkrótce” na mapie rejsów.
-const COMING := {8: "Wyspa Wiatrów"}
+const COMING := {9: "Złote Wydmy"}
 
 
 static func get_island(id: int) -> Dictionary:
