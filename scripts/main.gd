@@ -53,7 +53,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.10"
+const GAME_VERSION := "0.11"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -106,7 +106,7 @@ const UPGRADE_DEFS := [
 		"bases": [{"liscie": 6, "drewno": 4}, {"len": 6, "liscie": 8}, {"len": 9, "glina": 6}]},
 	# Pomocnik AI: od wyspy 2; poziom 0 = niezatrudniony
 	{"id": "pomocnik", "name": "Pomocnik AI", "stat": "Zbiera co", "unit": " s", "requires_island": 2,
-		"values": [0.0, 3.2, 3.0, 2.8, 2.6, 2.4, 2.2, 2.0, 1.8, 1.6, 1.4],
+		"values": [0.0, 6.4, 6.0, 5.6, 5.2, 4.8, 4.4, 4.0, 3.6, 3.2, 2.8],   # od 0.11 robot jest 2x wolniejszy
 		"first": {"deski": 12, "kamien": 12, "glina": 10, "len": 8},
 		"bases": [{"deski": 9, "kamien": 9, "glina": 7}, {"deski": 12, "glina": 12, "len": 9}, {"deski": 15, "glina": 15, "len": 12}]},
 ]
@@ -205,6 +205,7 @@ var _shake := 0.0
 var _work_target: Node3D = null
 var in_title := true            # ekran startowy: kamera krąży wokół wyspy, sterowanie wyłączone
 static var skip_title := false  # po "Nowa gra" od razu do gry, bez ekranu startowego
+static var intro_shown := false # animacja „by Trippeee” tylko przy pierwszym uruchomieniu
 var _cam_from := Transform3D()
 var _cam_blend := 1.0
 var _cam_follow_basis := Basis()
@@ -298,6 +299,9 @@ func _ready() -> void:
 	elif skip_title:
 		skip_title = false
 		begin_play(false)
+	elif not intro_shown:
+		intro_shown = true
+		hud.play_intro(func(): hud.show_title(had_save))
 	else:
 		hud.show_title(had_save)
 	_check_for_update()

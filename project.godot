@@ -4,8 +4,12 @@ config_version=5
 [application]
 
 config/name="Island Hut Hop"
-config/version="0.10"
+config/version="0.11"
 config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.043, 0.122, 0.227, 1)
+boot_splash/image="res://splash.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 

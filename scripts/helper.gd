@@ -3,7 +3,7 @@
 extends Node3D
 
 const Vox = preload("res://scripts/voxel.gd")
-const SPEED := 2.4
+const SPEED := 1.6           # od 0.11 wolniej
 const CARRY_MAX := 3
 
 var main: Node
@@ -115,7 +115,8 @@ func _process(delta: float) -> void:
 				main.chest_add(carry)
 				carry = {}
 				_carry_cube.visible = false
-				state = "idle"
+				state = "wait"          # krótki odpoczynek przy skrzynce
+				_wait = 1.5
 
 
 func _update_carry_cube(item: String) -> void:

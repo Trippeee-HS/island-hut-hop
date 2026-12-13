@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.10** (prototyp: wyspy 1–2)
+**Aktualna wersja: 0.11** (prototyp: wyspy 1–2)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,13 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.11
+- **Animacja wczytywania:** zaraz po uruchomieniu pokazuje się logo „Island Hut Hop!” z podskakującymi klockami i podpisem „by Trippeee”. Ekran ładowania systemu też ma to logo zamiast domyślnego. Dotknięcie pomija animację.
+- **Pomocnik AI jest 2× wolniejszy:**
+  - uderza co 6,4 → 2,8 s zależnie od poziomu,
+  - chodzi wolniej,
+  - odpoczywa chwilę przy skrzynce.
 
 ### 0.10
 - **Ulepszenia postaci przebudowane:** każde ma 10 poziomów z mniejszymi krokami.

@@ -490,6 +490,112 @@ func _build_bottom() -> void:
 	ui.add_child(_sail_button)
 
 
+# ---------- Animacja wczytywania: „Island Hut Hop! · by Trippeee” ----------
+
+var _intro: ColorRect
+var _intro_done: Callable
+var _intro_finished := false
+
+
+func play_intro(done: Callable) -> void:
+	_intro_done = done
+	_intro = ColorRect.new()
+	_intro.color = Color(0.043, 0.122, 0.227)
+	_intro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_intro.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui.add_child(_intro)
+	_intro.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed:
+			_finish_intro())   # dotknięcie pomija animację
+	joystick.enabled = false
+
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 10)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro.add_child(col)
+
+	# trzy klocki (drewno, liście, kamień), które podskakują po kolei
+	var blocks_row := HBoxContainer.new()
+	blocks_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	blocks_row.add_theme_constant_override("separation", 22)
+	blocks_row.custom_minimum_size = Vector2(0, 110)
+	blocks_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(blocks_row)
+	var blocks := []
+	for c in [Color(0.59, 0.37, 0.20), Color(0.37, 0.69, 0.27), Color(0.63, 0.63, 0.65)]:
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(64, 110)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		blocks_row.add_child(holder)
+		var b := Panel.new()
+		var sb := _box(c, 10, 0)
+		sb.border_color = Color(1, 1, 1, 0.55)
+		sb.set_border_width_all(3)
+		b.add_theme_stylebox_override("panel", sb)
+		b.size = Vector2(64, 64)
+		b.position = Vector2(0, 46)
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(b)
+		blocks.append(b)
+
+	var logo := VBoxContainer.new()
+	logo.add_theme_constant_override("separation", 0)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(logo)
+	for line in ["Island Hut", "Hop!"]:
+		var l := _label(104 if line == "Island Hut" else 124, line)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.32) if line == "Island Hut" else Color(0.45, 0.92, 1.0))
+		l.add_theme_color_override("font_outline_color", Color(0.04, 0.10, 0.20))
+		l.add_theme_constant_override("outline_size", 24)
+		logo.add_child(l)
+	var by := _label(36, "by Trippeee")
+	by.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	by.add_theme_color_override("font_color", Color(0.88, 0.91, 0.96))
+	by.modulate.a = 0.0
+	col.add_child(by)
+
+	logo.modulate.a = 0.0
+	var tw := create_tween()
+	# klocki podskakują po kolei
+	for i in blocks.size():
+		var b: Panel = blocks[i]
+		var hop := create_tween()
+		hop.tween_interval(0.12 * i)
+		hop.tween_property(b, "position:y", 0.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		hop.tween_property(b, "position:y", 46.0, 0.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		hop.tween_interval(0.35)
+		hop.tween_property(b, "position:y", 10.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		hop.tween_property(b, "position:y", 46.0, 0.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	# logo wskakuje, potem podpis
+	tw.tween_interval(0.35)
+	tw.tween_callback(func():
+		logo.pivot_offset = logo.size / 2.0
+		logo.scale = Vector2(0.6, 0.6))
+	tw.set_parallel(true)
+	tw.tween_property(logo, "modulate:a", 1.0, 0.35)
+	tw.tween_property(logo, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.set_parallel(false)
+	tw.tween_property(by, "modulate:a", 1.0, 0.5)
+	tw.tween_interval(1.3)
+	tw.tween_callback(_finish_intro)
+
+
+func _finish_intro() -> void:
+	if _intro_finished:
+		return
+	_intro_finished = true
+	var tw := create_tween()
+	tw.tween_property(_intro, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(func():
+		_intro.queue_free()
+		_sync_modal())
+	if _intro_done.is_valid():
+		_intro_done.call()
+
+
 # ---------- Ekran startowy ----------
 
 var _title: Control
