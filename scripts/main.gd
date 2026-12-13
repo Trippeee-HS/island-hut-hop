@@ -38,7 +38,7 @@ const UPGRADES := [
 		"costs": [{"kamien": 6, "drewno": 4}, {"kamien": 10, "drewno": 8},
 			{"kamien": 14, "drewno": 12}, {"kamien": 18, "drewno": 16}]},
 	{"id": "buty", "name": "Buty", "stat": "Prędkość", "unit": "",
-		"values": [5.0, 5.6, 6.2, 6.8, 7.4],
+		"values": [3.5, 4.0, 4.6, 5.2, 5.8],   # start o 30% wolniej niż w 0.05
 		"costs": [{"liscie": 6, "drewno": 3}, {"liscie": 10, "drewno": 6},
 			{"liscie": 12, "kamien": 6}, {"liscie": 16, "kamien": 10}]},
 	{"id": "pletwy", "name": "Płetwy", "stat": "Zasięg pływania", "unit": " m",

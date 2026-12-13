@@ -53,6 +53,9 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 
 ## Historia wersji
 
+### 0.06 (w przygotowaniu)
+- Postać porusza się na starcie o 30% wolniej (prędkość 3,5 zamiast 5,0). Buty przyspieszają ją do 5,8.
+
 ### 0.05
 - Zbieranie surowców jest 2 razy wolniejsze na każdym poziomie narzędzi (na start uderzenie co 0,9 s).
 - Oddawanie materiałów daje więcej satysfakcji:
