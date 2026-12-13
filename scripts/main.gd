@@ -53,7 +53,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.09"
+const GAME_VERSION := "0.10"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę

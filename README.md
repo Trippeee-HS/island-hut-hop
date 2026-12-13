@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.09** (prototyp: wyspy 1–2)
+**Aktualna wersja: 0.10** (prototyp: wyspy 1–2)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -53,7 +53,7 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 
 ## Historia wersji
 
-### 0.10 (w przygotowaniu)
+### 0.10
 - **Ulepszenia postaci przebudowane:** każde ma 10 poziomów z mniejszymi krokami.
   - Plecak 12 → 30 miejsc, narzędzia 0,90 → 0,57 s, buty 3,5 → 5,0, płetwy 3 → 7 m, Pomocnik AI 3,2 → 1,4 s.
   - Poziomy blokują wyspy: na Plaży Rozbitka 1–3, od Zielonej Doliny 4–6, od wyspy 3 do 8, od wyspy 4 do 10 (Pomocnik: 1–4 w Dolinie, 5–7 od wyspy 3, 8–10 od wyspy 4).
