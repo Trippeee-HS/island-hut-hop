@@ -9,7 +9,7 @@ const Player = preload("res://scripts/player.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
-const GAME_VERSION := "0.05"
+const GAME_VERSION := "0.06"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 const ISLAND_R := 11.0
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -115,6 +115,12 @@ var _swim_sound_cd := 0.0
 var _place_sound_cd := 0.0
 var _shake := 0.0
 var _work_target: Node3D = null
+var in_title := true            # ekran startowy: kamera krąży wokół wyspy, sterowanie wyłączone
+static var skip_title := false  # po "Nowa gra" od razu do gry, bez ekranu startowego
+var _cam_from := Transform3D()
+var _cam_blend := 1.0
+var _cam_follow_basis := Basis()
+var _gps := []                  # strzałki "GPS" na ziemi
 
 
 func _ready() -> void:
@@ -159,13 +165,39 @@ func _ready() -> void:
 	hud.build(self)
 	joystick = hud.joystick
 
+	var had_save := FileAccess.file_exists(SAVE_PATH)
 	_load_game()
 	_apply_upgrades()
 	_set_boat(boat_repaired)
+	_make_gps()
+	_cam_follow_basis = camera.global_transform.basis
 	hud.refresh()
+	if skip_title:
+		skip_title = false
+		begin_play(false)
+	else:
+		hud.show_title(had_save)
+	_check_for_update()
+
+
+# Start rozgrywki z ekranu startowego: kamera płynnie przelatuje do postaci.
+func begin_play(animate := true) -> void:
+	in_title = false
+	hud.hide_title()
+	if animate:
+		_cam_from = camera.global_transform
+		_cam_blend = 0.0
+		create_tween().tween_property(self, "_cam_blend", 1.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not site.is_complete():
 		hud.show_toast("Zbieraj surowce i zbuduj szałas!")
-	_check_for_update()
+	elif boat_repaired:
+		hud.show_toast("Łódź czeka przy pomoście!")
+
+
+func _title_camera() -> void:
+	var a := _t * 0.12
+	camera.global_position = Vector3(cos(a) * 23.0, 15.0, sin(a) * 23.0)
+	camera.look_at(Vector3(0, -1.0, 0))
 
 
 # ---------- Świat ----------
@@ -569,6 +601,10 @@ func _process(delta: float) -> void:
 	_t += delta
 	_boat.position.y = _boat.position.y if _traveling else _boat_home.y + sin(_t * 1.6) * 0.06
 	_boat.rotation.z = sin(_t * 1.2) * 0.04
+	if in_title:
+		_title_camera()
+		player.animate(delta, false)
+		return
 	if _traveling:
 		player.position = _boat.position + Vector3(0, 0.25, 0)
 		player.animate(delta, false)
@@ -611,6 +647,10 @@ func _process(delta: float) -> void:
 
 func _follow_camera(delta: float) -> void:
 	var target := Vector3(player.position.x, 0, player.position.z) + CAMERA_OFFSET
+	if _cam_blend < 1.0:
+		camera.global_transform = _cam_from.interpolate_with(Transform3D(_cam_follow_basis, target), _cam_blend)
+		return
+	camera.global_basis = _cam_follow_basis
 	camera.position = camera.position.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
 	if _shake > 0.0:
 		_shake = maxf(_shake - delta, 0.0)
@@ -757,12 +797,75 @@ func _update_arrow() -> void:
 		var far := Vector2(player.position.x - SITE_POS.x, player.position.z - SITE_POS.z).length() > 5.0
 		if carrying and far:
 			target = SITE_POS + Vector3(0, [2.6, 4.4, 7.6][clampi(site.stage, 0, 2)], 0)
+	_update_gps(target)
 	if target == Vector3.INF or Vector2(player.position.x - target.x, player.position.z - target.z).length() < 2.0:
 		_arrow.visible = false
 		return
 	_arrow.visible = true
 	_arrow.position = target + Vector3(0, absf(sin(_t * 4.0)) * 0.5, 0)
 	_arrow.rotation.y = _t * 2.0
+
+
+# ---------- GPS: przesuwające się strzałki na ziemi od postaci do celu ----------
+
+const GPS_COUNT := 10
+const GPS_STEP := 1.3
+
+
+func _make_gps() -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.78, 0.15, 0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in GPS_COUNT:
+		var a := Node3D.new()
+		# strzałka ">" z dwóch płaskich belek, skierowana w +Z
+		for side in [-1, 1]:
+			var bar := MeshInstance3D.new()
+			bar.mesh = Vox.box_mesh(Vector3(0.14, 0.03, 0.55))
+			bar.material_override = m
+			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bar.position = Vector3(side * 0.16, 0, -0.1)
+			bar.rotation.y = -side * 0.75
+			a.add_child(bar)
+		a.visible = false
+		add_child(a)
+		_gps.append(a)
+
+
+func _update_gps(target: Vector3) -> void:
+	var show := target != Vector3.INF
+	var goal := Vector2.ZERO
+	if show:
+		if site.is_complete():
+			goal = Vector2(_pier_end.x, _pier_end.z)
+		else:
+			# najbliższy punkt na brzegu placu budowy
+			var lim: float = site.half_size + 0.8
+			goal = Vector2(clampf(player.position.x, SITE_POS.x - lim, SITE_POS.x + lim), clampf(player.position.z, SITE_POS.z - lim, SITE_POS.z + lim))
+	var from := Vector2(player.position.x, player.position.z)
+	var dist := from.distance_to(goal)
+	if not show or dist < 2.5:
+		for a in _gps:
+			a.visible = false
+		return
+	var dir := (goal - from) / dist
+	var scroll := fmod(_t * 1.6, GPS_STEP)
+	for i in GPS_COUNT:
+		var a: Node3D = _gps[i]
+		var d := 1.0 + i * GPS_STEP + scroll
+		if d > dist - 1.0:
+			a.visible = false
+			continue
+		var p := from + dir * d
+		var on_land := _land.has(Vector2i(p.round()))
+		a.visible = true
+		a.position = Vector3(p.x, 0.05 if on_land else -0.64, p.y)
+		a.rotation.y = atan2(dir.x, dir.y)
+		# zanikanie na końcach ścieżki
+		var fade := clampf(minf(d - 0.8, dist - 1.0 - d) / 1.2, 0.0, 1.0)
+		a.scale = Vector3.ONE * (0.6 + 0.4 * fade)
 
 
 func _on_stage_completed(index: int) -> void:
@@ -975,6 +1078,7 @@ func _load_game() -> void:
 
 func new_game() -> void:
 	get_tree().paused = false
+	skip_title = true
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	get_tree().reload_current_scene()
 

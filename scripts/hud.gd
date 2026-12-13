@@ -49,6 +49,7 @@ func build(p_main: Node) -> void:
 	_build_toast()
 	_build_bottom()
 	_build_dim()
+	_build_title()
 	_build_upgrades()
 	_build_menu()
 	_build_settings()
@@ -260,6 +261,140 @@ func _build_bottom() -> void:
 	ui.add_child(_sail_button)
 
 
+# ---------- Ekran startowy ----------
+
+var _title: Control
+var _title_label: Label
+var _title_head: Control
+var _title_continue: Button
+var _title_play: Button
+var _title_hidden := []
+var _return_to_title := false
+
+
+func _gradient_band(top_side: bool, height: int, alpha: float) -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.07, 0.16, alpha if top_side else 0.0))
+	g.set_color(1, Color(0.02, 0.07, 0.16, 0.0 if top_side else alpha))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0, 0)
+	tex.fill_to = Vector2(0, 1)
+	tex.width = 4
+	tex.height = 64
+	var r := TextureRect.new()
+	r.texture = tex
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_preset(Control.PRESET_TOP_WIDE if top_side else Control.PRESET_BOTTOM_WIDE)
+	if top_side:
+		r.offset_bottom = height
+	else:
+		r.offset_top = -height
+	return r
+
+
+func _build_title() -> void:
+	_title = Control.new()
+	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.visible = false
+	ui.add_child(_title)
+	_title.add_child(_gradient_band(true, 560, 0.9))
+	_title.add_child(_gradient_band(false, 760, 0.92))
+
+	var head := VBoxContainer.new()
+	head.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	head.offset_top = 150
+	head.offset_bottom = 420
+	head.add_theme_constant_override("separation", 6)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.add_child(head)
+	_title_head = head
+	for line in ["Island Hut", "Hop!"]:
+		var l := _label(112 if line == "Island Hut" else 128, line)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.32) if line == "Island Hut" else Color(0.45, 0.92, 1.0))
+		l.add_theme_color_override("font_outline_color", Color(0.05, 0.12, 0.25))
+		l.add_theme_constant_override("outline_size", 26)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+		l.add_theme_constant_override("shadow_offset_y", 8)
+		head.add_child(l)
+		if line == "Island Hut":
+			_title_label = l
+	var sub := _label(30, "Zbuduj szałas · Napraw łódź · Płyń dalej")
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	head.add_child(sub)
+
+	var foot := VBoxContainer.new()
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.offset_left = 110
+	foot.offset_right = -110
+	foot.offset_top = -470
+	foot.offset_bottom = -60
+	foot.add_theme_constant_override("separation", 18)
+	_title.add_child(foot)
+	_title_continue = _button("Kontynuuj", func(): main.begin_play(), 104)
+	_title_continue.add_theme_font_size_override("font_size", 40)
+	_title_continue.add_theme_stylebox_override("normal", _box(Color(0.25, 0.70, 0.35), 22, 12))
+	_title_continue.add_theme_stylebox_override("hover", _box(Color(0.30, 0.78, 0.40), 22, 12))
+	foot.add_child(_title_continue)
+	_title_play = _button("Graj", _on_title_play, 104)
+	_title_play.add_theme_font_size_override("font_size", 40)
+	foot.add_child(_title_play)
+	var settings := _button("Ustawienia", func():
+		_return_to_title = true
+		_show_only(_settings_panel), 80)
+	foot.add_child(settings)
+	var ver := _label(22, "wersja " + main.GAME_VERSION)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ver.modulate.a = 0.7
+	foot.add_child(ver)
+
+
+func _on_title_play() -> void:
+	if _title_continue.visible:
+		# jest zapis: "Nowa gra" pyta o potwierdzenie
+		_return_to_title = true
+		_show_only(_confirm_panel)
+	else:
+		main.begin_play()
+
+
+func show_title(has_save: bool) -> void:
+	_title_continue.visible = has_save
+	_title_play.text = "Nowa gra" if has_save else "Graj"
+	var play_color := Color(0.20, 0.47, 0.80) if has_save else Color(0.95, 0.62, 0.15)
+	_title_play.add_theme_stylebox_override("normal", _box(play_color, 22, 12))
+	_title_play.add_theme_stylebox_override("hover", _box(play_color.lightened(0.1), 22, 12))
+	for c in ui.get_children():
+		if c in [_title, _dim, _fade, joystick] or c in _modal_panels() or not (c is Control):
+			continue
+		if c.visible:
+			_title_hidden.append(c)
+			c.visible = false
+	_title.visible = true
+	_title.modulate.a = 0.0
+	create_tween().tween_property(_title, "modulate:a", 1.0, 0.8)
+	var bob := create_tween().set_loops()
+	bob.tween_property(_title_head, "position:y", -12.0, 1.4).as_relative().set_trans(Tween.TRANS_SINE)
+	bob.tween_property(_title_head, "position:y", 12.0, 1.4).as_relative().set_trans(Tween.TRANS_SINE)
+	_sync_modal()
+
+
+func hide_title() -> void:
+	for c in _title_hidden:
+		c.visible = true
+	_title_hidden = []
+	var tw := create_tween()
+	tw.tween_property(_title, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(func():
+		_title.visible = false
+		_sync_modal())
+
+
 # Przyciemnienie tła pod otwartym oknem; blokuje dotyk elementów pod spodem.
 var _dim: ColorRect
 
@@ -302,7 +437,7 @@ func _sync_modal() -> void:
 		var ti := top.get_index()
 		ui.move_child(_dim, ti - 1 if _dim.get_index() < ti else ti)
 		_toast_panel.modulate.a = 0.0
-	joystick.enabled = top == null and not _fade.visible
+	joystick.enabled = top == null and not _fade.visible and not (_title and _title.visible)
 	for c in _late_blockers + [_update_panel]:
 		if c and not joystick.blockers.has(c):
 			joystick.blockers.append(c)
@@ -430,7 +565,7 @@ func _build_settings() -> void:
 	col.add_child(spacer)
 	col.add_child(_button("Wróć", func():
 		main.save_settings()
-		_show_only(_menu_panel)))
+		_show_only(null if _return_to_title else _menu_panel)))
 	_refresh_fps_buttons()
 
 
@@ -469,10 +604,11 @@ func _build_confirm() -> void:
 	var yes := _button("Tak, zacznij od nowa", func(): main.new_game())
 	yes.add_theme_stylebox_override("normal", _box(Color(0.70, 0.30, 0.25), 16, 10))
 	col.add_child(yes)
-	col.add_child(_button("Anuluj", func(): _show_only(_menu_panel)))
+	col.add_child(_button("Anuluj", func(): _show_only(null if _return_to_title else _menu_panel)))
 
 
 func open_menu() -> void:
+	_return_to_title = false
 	if _upg_panel.visible:
 		_upg_panel.visible = false
 	_show_only(_menu_panel)

@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.05** (prototyp, Faza 0: pierwsza wyspa)
+**Aktualna wersja: 0.06** (prototyp, Faza 0: pierwsza wyspa)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -53,7 +53,12 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 
 ## Historia wersji
 
-### 0.06 (w przygotowaniu)
+### 0.06
+- Ekran startowy z tytułem Island Hut Hop. W tle kamera krąży wokół wyspy. Przyciski:
+  - „Graj” przy pierwszym uruchomieniu,
+  - „Kontynuuj” i „Nowa gra” (z potwierdzeniem), gdy jest zapis,
+  - „Ustawienia”.
+- „GPS”: przesuwające się strzałki na ziemi i wodzie prowadzą od postaci do celu. Po ukończeniu szałasu wskazują łódź, a wcześniej, gdy niesiesz surowce, plac budowy.
 - Postać porusza się na starcie o 30% wolniej (prędkość 3,5 zamiast 5,0). Buty przyspieszają ją do 5,8.
 - Osobne narzędzia: siekiera do drewna, kilof do kamienia, nóż do liści i wodorostów. Ich kolor zależy od poziomu narzędzi.
 - Animacja zamachu jest zgrana z szybkością zbierania: narzędzie trafia w cel dokładnie w chwili uderzenia, a po ulepszeniu przyspiesza razem z nim.
