@@ -10,7 +10,7 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły", "koral": "Koral", "muszle": "Muszle", "perly": "Perły"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
@@ -55,6 +55,10 @@ func _ready() -> void:
 		"brickworks": _define_brickworks()
 		"stone_bridge": _define_stone_bridge()
 		"mill": _define_mill()
+		"fishing_hut": _define_fishing_hut()
+		"smokehouse": _define_smokehouse()
+		"lantern": _define_lantern()
+		"stilt_harbor": _define_stilt_harbor()
 		_: _define_shack()
 
 
@@ -586,6 +590,172 @@ func _define_mill() -> void:
 		{"name": "Ściany", "cost": {"drewno": 18, "cegly": 8}, "blocks": walls},
 		{"name": "Dach z trzciny", "cost": {"trzcina": 20, "drewno": 8}, "blocks": roof},
 		{"name": "Koło wodne", "cost": {"drewno": 16, "kamien": 6}, "blocks": wheel},
+	]
+
+
+# ---------- Wyspa 6: Koralowa Laguna ----------
+
+const PALM_LEAF := Color(0.36, 0.62, 0.26)
+const PALM_LEAF2 := Color(0.30, 0.55, 0.22)
+const BAMBOO := Color(0.78, 0.68, 0.40)
+const BAMBOO2 := Color(0.70, 0.60, 0.34)
+const CORAL_C := Color(0.98, 0.50, 0.45)
+const SHELL_C := Color(0.98, 0.92, 0.85)
+
+
+# Chatka rybacka na palach, ściany z bambusa, dach z liści palmowych, sieci.
+func _define_fishing_hut() -> void:
+	project_name = "Chatka rybacka"
+	half_ext = Vector2(2.0, 2.0)
+	half_size = 2.0
+	done_text = ["Chatka rybacka gotowa!", "W środku wisiała stara maska do nurkowania. Na dnie laguny widać ostrygi z perłami."]
+	var post := Color(0.45, 0.32, 0.20)
+	var floor_b := []
+	for x in [-2, 2]:
+		for z in [-2, 2]:
+			floor_b.append({"pos": Vector3(x, 0.5, z), "color": post})
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			floor_b.append({"pos": Vector3(x, 1.5, z), "color": BAMBOO if (x + z) % 2 == 0 else BAMBOO2})
+	_sort_by_height(floor_b)
+	var walls := []
+	for y in [2.5, 3.5]:
+		for x in range(-2, 3):
+			for z in range(-2, 3):
+				if absi(x) != 2 and absi(z) != 2:
+					continue
+				if x == 0 and z == 2:
+					continue   # wejście
+				if absi(x) == 2 and z == 0 and y == 2.5:
+					continue   # okna
+				walls.append({"pos": Vector3(x, y, z), "color": BAMBOO if (x + int(y)) % 2 == 0 else BAMBOO2})
+	_sort_by_height(walls)
+	var roof := []
+	for layer in [[3, 4.5], [2, 5.5], [1, 6.5]]:
+		var r: int = layer[0]
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if absi(x) == r or absi(z) == r or r == 1:
+					roof.append({"pos": Vector3(x, layer[1], z), "color": PALM_LEAF if (x + z) % 2 == 0 else PALM_LEAF2})
+	roof.append({"pos": Vector3(-2, 2.5, 3), "color": Color(0.85, 0.85, 0.80)})   # sieć
+	roof.append({"pos": Vector3(2, 0.5, 3), "color": SHELL_C})                     # muszle przy wejściu
+	_sort_by_height(roof)
+	stages = [
+		{"name": "Pale i podłoga", "cost": {"drewno": 16, "kamien": 6}, "blocks": floor_b},
+		{"name": "Ściany z bambusa", "cost": {"drewno": 14, "liscie": 10}, "blocks": walls},
+		{"name": "Dach z liści palmowych", "cost": {"liscie": 16, "muszle": 6}, "blocks": roof},
+	]
+
+
+# Wędzarnia: kamienne palenisko z koralowymi zdobieniami, komin i ruszty z rybami.
+func _define_smokehouse() -> void:
+	project_name = "Wędzarnia"
+	half_ext = Vector2(2.0, 1.5)
+	half_size = 2.0
+	done_text = ["Wędzarnia gotowa!", "Pachnie wędzoną rybą. Teraz latarenka na północnym brzegu."]
+	var hearth := []
+	for x in range(-2, 3):
+		for z in range(-1, 2):
+			hearth.append({"pos": Vector3(x, 0.5, z), "color": _stone(x, 0, z)})
+	for x in [-2, 2]:
+		hearth.append({"pos": Vector3(x, 1.5, 1), "color": CORAL_C})
+	hearth.append({"pos": Vector3(0, 0.5, 2), "color": Color(1.0, 0.55, 0.15)})   # żar
+	_sort_by_height(hearth)
+	var chimney := []
+	for y in [1.5, 2.5, 3.5, 4.5]:
+		for x in [-2, -1]:
+			chimney.append({"pos": Vector3(x, y, -1), "color": _stone(x, y, -1)})
+	chimney.append({"pos": Vector3(-2, 5.5, -1), "color": Color(0.30, 0.28, 0.28)})
+	_sort_by_height(chimney)
+	var racks := []
+	var wood := Color(0.48, 0.34, 0.20)
+	for x in [0, 2]:
+		for y in [1.5, 2.5]:
+			racks.append({"pos": Vector3(x, y, 1), "color": wood})
+	for x in range(0, 3):
+		racks.append({"pos": Vector3(x, 3.5, 1), "color": wood})
+		racks.append({"pos": Vector3(x, 2.0, 0), "color": Color(0.85, 0.55, 0.30)})   # ryby
+	for x in range(-2, 3):
+		racks.append({"pos": Vector3(x, 4.5, 0), "color": PALM_LEAF if x % 2 == 0 else PALM_LEAF2})
+	_sort_by_height(racks)
+	stages = [
+		{"name": "Palenisko", "cost": {"kamien": 14, "koral": 6}, "blocks": hearth},
+		{"name": "Komin", "cost": {"kamien": 10, "drewno": 10}, "blocks": chimney},
+		{"name": "Ruszty i daszek", "cost": {"drewno": 12, "liscie": 8}, "blocks": racks},
+	]
+
+
+# Latarenka: kamienna wieża w biało-koralowe pasy, na szczycie lampa z perłową soczewką.
+func _define_lantern() -> void:
+	project_name = "Latarenka"
+	half_ext = Vector2(1.5, 1.5)
+	half_size = 1.5
+	done_text = ["Latarenka świeci!", "Łodzie bezpiecznie trafią do laguny. Teraz przystań."]
+	var base := []
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for y in [0.5, 1.5]:
+				base.append({"pos": Vector3(x, y, z), "color": _stone(x, y, z)})
+	_sort_by_height(base)
+	var tower := []
+	for y in [2.5, 3.5, 4.5, 5.5]:
+		for p in [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			tower.append({"pos": Vector3(p.x, y, p.y), "color": SHELL_C if int(y) % 2 == 0 else CORAL_C})
+	_sort_by_height(tower)
+	var lamp := []
+	for p in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		lamp.append({"pos": Vector3(p.x, 6.5, p.y), "color": Color(0.35, 0.32, 0.30)})
+	lamp.append({"pos": Vector3(0, 6.5, 0), "color": Color(1.0, 0.92, 0.55)})   # światło
+	lamp.append({"pos": Vector3(0, 7.5, 0), "color": Color(0.92, 0.92, 1.0)})   # perłowa soczewka
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			lamp.append({"pos": Vector3(x, 8.5, z), "color": CORAL_C.darkened(0.2)})
+	_sort_by_height(lamp)
+	stages = [
+		{"name": "Podstawa", "cost": {"kamien": 18, "koral": 8}, "blocks": base},
+		{"name": "Wieża w pasy", "cost": {"kamien": 14, "muszle": 10}, "blocks": tower},
+		{"name": "Lampa z perłą", "cost": {"perly": 6, "drewno": 6}, "blocks": lamp},
+	]
+
+
+# Przystań na palach: pomost wchodzący w lagunę, zadaszona altana i łódka rybacka. Po pomoście się chodzi.
+func _define_stilt_harbor() -> void:
+	project_name = "Przystań na palach"
+	half_ext = Vector2(1.5, 3.0)
+	half_size = 3.0
+	solid = false
+	done_text = ["Przystań ukończona!", ""]
+	var post := Color(0.42, 0.30, 0.18)
+	var piles := []
+	for z in [-3, -1, 1, 3]:
+		for x in [-1, 1]:
+			for y in [-1.0, 0.0]:
+				piles.append({"pos": Vector3(x, y, z), "color": post})
+	_sort_by_height(piles)
+	var deck := []
+	for z in range(-3, 4):
+		for x in [-1, 0, 1]:
+			deck.append({"pos": Vector3(x, -0.5, z), "color": BAMBOO if (x + z) % 2 == 0 else BAMBOO2})
+	for z in [-3, 0, 3]:
+		deck.append({"pos": Vector3(1, 0.5, z), "color": SHELL_C})
+	deck.sort_custom(func(a, b): return a.pos.z > b.pos.z if a.pos.y == b.pos.y else a.pos.y < b.pos.y)
+	var roof := []
+	for z in [-3, -1]:
+		for x in [-1, 1]:
+			for y in [0.5, 1.5]:
+				roof.append({"pos": Vector3(x, y, z), "color": post})
+	for z in range(-3, 0):
+		for x in range(-1, 2):
+			roof.append({"pos": Vector3(x, 2.5, z), "color": PALM_LEAF if (x + z) % 2 == 0 else PALM_LEAF2})
+	roof.append({"pos": Vector3(0, 3.5, -2), "color": CORAL_C})
+	roof.append({"pos": Vector3(-2, -0.6, 2), "color": Color(0.55, 0.36, 0.22)})   # łódka rybacka
+	roof.append({"pos": Vector3(-2, -0.6, 3), "color": Color(0.55, 0.36, 0.22)})
+	roof.append({"pos": Vector3(0, 0.5, -3), "color": Color(0.92, 0.92, 1.0)})     # perła w muszli
+	_sort_by_height(roof)
+	stages = [
+		{"name": "Pale", "cost": {"drewno": 18, "kamien": 8}, "blocks": piles},
+		{"name": "Pomost", "cost": {"drewno": 16, "muszle": 8}, "blocks": deck},
+		{"name": "Altana", "cost": {"liscie": 14, "koral": 6, "perly": 6}, "blocks": roof},
 	]
 
 

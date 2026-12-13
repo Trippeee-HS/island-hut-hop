@@ -3,7 +3,7 @@
 extends CanvasLayer
 
 const Joystick = preload("res://scripts/joystick.gd")
-const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly"]
+const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly"]
 
 var main: Node
 var joystick: Control
@@ -12,6 +12,7 @@ var ui: Control
 var _item_labels := {}
 var _item_bars := {}
 var _item_cells := {}
+var _item_grid: GridContainer
 var _goal_title: Label
 var _goal_rows := []
 var _goal_note: Label
@@ -167,6 +168,7 @@ func _build_top() -> void:
 	panel.add_child(row)
 	# siatka 3 kolumn: na wyspach z większą liczbą surowców robią się 2 rzędy
 	var grid := GridContainer.new()
+	_item_grid = grid
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 16)
@@ -1169,10 +1171,20 @@ func fade_to(alpha: float, duration: float, title := "", text := "") -> Tween:
 
 func refresh() -> void:
 	var cap: int = main.item_capacity()
+	var shown := 0
+	for item in ITEMS:
+		if main.cfg.items.has(item) or main.inventory[item] > 0:
+			shown += 1
+	# kompaktowo przy wielu surowcach: 4 kolumny i sama liczba (zapełnienie widać na pasku)
+	var compact := shown > 6
+	_item_grid.columns = 4 if compact else 3
+	_item_grid.add_theme_constant_override("h_separation", 10 if compact else 16)
 	for item in ITEMS:
 		var n: int = main.inventory[item]
 		_item_cells[item].visible = main.cfg.items.has(item) or n > 0
-		_item_labels[item].text = "%s %d/%d" % [main.ITEM_NAMES[item], n, cap]
+		_item_labels[item].text = ("%s %d" % [main.ITEM_NAMES[item], n]) if compact else ("%s %d/%d" % [main.ITEM_NAMES[item], n, cap])
+		_item_labels[item].add_theme_font_size_override("font_size", 19 if compact else 22)
+		_item_labels[item].get_parent().add_theme_constant_override("separation", 5 if compact else 8)
 		var ratio := float(n) / cap
 		_item_bars[item].value = ratio
 		var style := "ok" if ratio < 0.7 else ("warn" if ratio < 1.0 else "full")

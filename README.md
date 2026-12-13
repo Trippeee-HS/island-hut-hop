@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.14** (prototyp: wyspy 1–5)
+**Aktualna wersja: 0.15** (prototyp: wyspy 1–6 z 10)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,18 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.15
+- **Nowa wyspa 6: Koralowa Laguna.** To atol: pierścień lądu z palmami wokół płytkiej, turkusowej laguny pełnej koralowców.
+  - Do zbudowania są kolejno: chatka rybacka, wędzarnia, latarenka na północnym brzegu i przystań na palach w lagunie.
+  - W chatce wisi stara maska do nurkowania. Od tej chwili na dnie laguny widać ostrygi z perłami.
+  - Koralowce zbiera się kilofem, pływając po lagunie, a muszle zbiera się na plaży.
+  - Latarenka świeci po zbudowaniu, a po pomoście przystani można chodzić.
+  - Po ukończeniu przystani pojawia się Rybaczka. Od tej chwili w wodzie poruszasz się tak szybko jak na lądzie.
+  - Nowe surowce: koral, muszle i perły. Doszły 4 nowe osiągnięcia.
+- **Kompaktowy pasek surowców.** Przy więcej niż 6 surowcach pasek ma 4 kolumny i pokazuje samą liczbę. Zapełnienie widać na pasku pod nazwą, a pełny surowiec robi się czerwony.
+- **Po kładce na Mokradłach można chodzić** (wcześniej trzeba było przepłynąć).
+- Plan gry: 10 wysp zamiast 12.
 
 ### 0.14
 - **Nowa wyspa 5: Rzeczne Mokradła.** Największa z dotychczasowych wysp: przez środek płynie szeroka rzeka, wokół są stawy z liliami i pałkami wodnymi, rosną wierzby.

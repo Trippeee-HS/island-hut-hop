@@ -54,6 +54,11 @@ const ACHIEVEMENTS := [
 	{"id": "reeds", "name": "Trzcinowy król", "desc": "Zetnij 60 trzciny.", "stat": "got_trzcina", "goal": 60},
 	{"id": "bricks", "name": "Ceglarz", "desc": "Wypal 40 cegieł.", "stat": "bricks", "goal": 40},
 	{"id": "miller", "name": "Przyjaciel młynarza", "desc": "Zbuduj młyn wodny.", "stat": "miller", "goal": 1},
+	# wyspa 6
+	{"id": "lagoon", "name": "Turkusowa woda", "desc": "Dopłyń do Koralowej Laguny.", "stat": "visit6", "goal": 1},
+	{"id": "pearls", "name": "Poławiacz pereł", "desc": "Wyłów 30 pereł.", "stat": "got_perly", "goal": 30},
+	{"id": "shells", "name": "Kolekcjoner muszli", "desc": "Zbierz 60 muszli.", "stat": "got_muszle", "goal": 60},
+	{"id": "fisher", "name": "Przyjaciel Rybaczki", "desc": "Zbuduj przystań na palach.", "stat": "fisher", "goal": 1},
 	{"id": "walker", "name": "Wędrowiec", "desc": "Przejdź 5 km.", "stat": "walked", "goal": 5000},
 	# ulepszenia
 	{"id": "upgrader", "name": "Złota rączka", "desc": "Kup 5 ulepszeń.", "stat": "upgrades", "goal": 5},
@@ -68,7 +73,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.14"
+const GAME_VERSION := "0.15"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -80,22 +85,25 @@ const CAMERA_OFFSET := Vector3(0, 13, 9.5)
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
 const UPDATE_FILE := "user://update.apk"
-const ALL_ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly"]
+const ALL_ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly"]
 const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski",
 	"grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki",
-	"trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły"}
+	"trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły",
+	"koral": "Koral", "muszle": "Muszle", "perly": "Perły"}
 const ITEM_NAMES_LOWER := {"drewno": "drewno", "liscie": "liście", "kamien": "kamień", "glina": "glinę", "len": "len", "deski": "deski",
 	"grzyby": "grzyby", "ziola": "zioła", "zywica": "żywicę", "ruda": "rudę", "wegiel": "węgiel", "sztabki": "sztabki",
-	"trzcina": "trzcinę", "piasek": "piasek", "cegly": "cegły"}
+	"trzcina": "trzcinę", "piasek": "piasek", "cegly": "cegły",
+	"koral": "koral", "muszle": "muszle", "perly": "perły"}
 const ITEM_COLORS := {"drewno": Color(0.55, 0.36, 0.20), "liscie": Color(0.30, 0.62, 0.25), "kamien": Color(0.6, 0.6, 0.62),
 	"glina": Color(0.74, 0.46, 0.32), "len": Color(0.86, 0.82, 0.62), "deski": Color(0.80, 0.60, 0.38),
 	"grzyby": Color(0.80, 0.25, 0.22), "ziola": Color(0.62, 0.42, 0.75), "zywica": Color(0.95, 0.62, 0.15),
 	"ruda": Color(0.66, 0.40, 0.28), "wegiel": Color(0.16, 0.16, 0.18), "sztabki": Color(0.72, 0.74, 0.80),
-	"trzcina": Color(0.78, 0.70, 0.40), "piasek": Color(0.93, 0.84, 0.55), "cegly": Color(0.72, 0.36, 0.26)}
+	"trzcina": Color(0.78, 0.70, 0.40), "piasek": Color(0.93, 0.84, 0.55), "cegly": Color(0.72, 0.36, 0.26),
+	"koral": Color(0.98, 0.45, 0.45), "muszle": Color(0.98, 0.90, 0.82), "perly": Color(0.90, 0.92, 1.0)}
 const HIT_SOUNDS := {"drewno": "chop", "liscie": "leaves", "kamien": "stone", "glina": "dig", "len": "leaves",
-	"grzyby": "leaves", "ziola": "leaves", "zywica": "chop", "ruda": "stone", "wegiel": "stone", "trzcina": "leaves", "piasek": "dig"}
+	"grzyby": "leaves", "ziola": "leaves", "zywica": "chop", "ruda": "stone", "wegiel": "stone", "trzcina": "leaves", "piasek": "dig", "koral": "stone", "muszle": "dig", "perly": "stone"}
 const TOOLS := {"drewno": "axe", "liscie": "knife", "kamien": "pickaxe", "glina": "shovel", "len": "knife",
-	"grzyby": "knife", "ziola": "knife", "zywica": "knife", "ruda": "pickaxe", "wegiel": "pickaxe", "trzcina": "knife", "piasek": "shovel"}
+	"grzyby": "knife", "ziola": "knife", "zywica": "knife", "ruda": "pickaxe", "wegiel": "pickaxe", "trzcina": "knife", "piasek": "shovel", "koral": "pickaxe", "muszle": "knife", "perly": "knife"}
 const CRAFT_INTERVAL := 0.9       # co ile sekund warsztat robi 1 deskę z 1 drewna (ze Stolarzem 2x szybciej)
 # Małe projekty: naprawa łodzi (wyspa 1) i warsztat stolarski (wyspa 2).
 # Surowce zanosi się w ich miejsce; wygląd zmienia się po każdym etapie.
@@ -173,7 +181,7 @@ void fragment() {
 }
 """
 
-var inventory := {"drewno": 0, "liscie": 0, "kamien": 0, "glina": 0, "len": 0, "deski": 0, "grzyby": 0, "ziola": 0, "zywica": 0, "ruda": 0, "wegiel": 0, "sztabki": 0, "trzcina": 0, "piasek": 0, "cegly": 0}
+var inventory := {"drewno": 0, "liscie": 0, "kamien": 0, "glina": 0, "len": 0, "deski": 0, "grzyby": 0, "ziola": 0, "zywica": 0, "ruda": 0, "wegiel": 0, "sztabki": 0, "trzcina": 0, "piasek": 0, "cegly": 0, "koral": 0, "muszle": 0, "perly": 0}
 var levels := {"plecak": 0, "narzedzia": 0, "buty": 0, "pletwy": 0, "pomocnik": 0}
 var settings := {"sound": 0.8, "music": 0.5, "fps": 60, "zoom": 1.0}
 var boat_repaired := false
@@ -289,7 +297,7 @@ func _ready() -> void:
 		chest_pos = cfg.chest_pos
 
 	player = Player.new()
-	player.position = Vector3(0, 0, 4)
+	player.position = cfg.get("start_pos", Vector3(0, 0, 4))
 	player.rotation.y = PI
 	add_child(player)
 
@@ -327,6 +335,13 @@ func _ready() -> void:
 	for lid in _locked_nodes:
 		if sites[lid].is_complete():
 			_unlock_site(lid, false)
+	for wid in sites:
+		if sites[wid].project in ["boardwalk", "stilt_harbor"] and sites[wid].is_complete():
+			_open_walkway(wid)
+	if sites.has("harbor") and sites["harbor"].is_complete():
+		_spawn_npc(false)
+	if sites.has("lighthouse") and sites["lighthouse"].is_complete():
+		_light_lantern()
 	if sites.has("mill") and sites["mill"].is_complete():
 		_make_wheel(false)
 		_spawn_npc(false)
@@ -357,6 +372,8 @@ func _ready() -> void:
 			stat_flag("visit4")
 		if island == 5:
 			stat_flag("visit5")
+		if island == 6:
+			stat_flag("visit6")
 		if wreck:
 			visited.append(island)
 			_play_shipwreck()
@@ -458,6 +475,16 @@ func _make_island() -> void:
 			if _in_stream(Vector3(x, 0, z)):
 				cells.append([Vector3(x, -1.7, z), Color(0.40, 0.45, 0.38)])
 				continue
+			if _in_lagoon(v, true):
+				# laguna: płytkie, jasne dno z piasku i plamami koralowców (można pływać)
+				var depth := clampf((float(cfg.lagoon[1]) - v.distance_to(cfg.lagoon[0])) / 6.0, 0.0, 1.0)
+				var floor_c := Color(0.86, 0.84, 0.66).lerp(Color(0.62, 0.78, 0.70), depth)
+				cells.append([Vector3(x, -1.3 - depth * 0.6, z), floor_c])
+				if _rng.randf() < 0.12:
+					var cc: Color = [Color(0.98, 0.45, 0.45), Color(0.98, 0.70, 0.35), Color(0.70, 0.50, 0.90), Color(0.40, 0.80, 0.75)][_rng.randi() % 4]
+					lily.append(_decor(Vector3(x + _rng.randf_range(-0.3, 0.3), -1.05 - depth * 0.6, z + _rng.randf_range(-0.3, 0.3)),
+						Vector3(0.3, _rng.randf_range(0.2, 0.5), 0.3), _rng.randf_range(0, TAU), cc))
+				continue
 			var in_pond := false
 			for pd in ponds:
 				if v.distance_to(pd[0]) < float(pd[1]):
@@ -472,6 +499,8 @@ func _make_island() -> void:
 						lily.append(_decor(Vector3(x, -0.68, z), Vector3(0.15, 0.1, 0.15), 0.0, Color(1.0, 0.75, 0.85)))
 				continue
 			var grass := d < ISLAND_R - float(cfg.sand_band)
+			if cfg.has("lagoon") and v.distance_to(cfg.lagoon[0]) < float(cfg.lagoon[1]) + 2.2:
+				grass = false   # piaszczysty brzeg laguny
 			var top: Color
 			var side: Color
 			if grass:
@@ -629,7 +658,10 @@ func _spawn_npc(animate: bool) -> void:
 	var herbalist := island == 3
 	var smith := island == 4
 	var miller := island == 5
-	if miller:
+	var fisher := island == 6
+	if fisher:
+		_npc.position = sites["hut"].position + Vector3(2.8, 0, 2.8)
+	elif miller:
 		_npc.position = sites["mill"].position + Vector3(-1.2, 0, 3.6)
 	elif smith:
 		_npc.position = sites["forge"].position + Vector3(-1.0, 0, 3.3)
@@ -641,7 +673,16 @@ func _spawn_npc(animate: bool) -> void:
 	var legs := Color(0.3, 0.3, 0.38)
 	_npc.add_child(Vox.cube(legs, Vector3(-0.13, 0.28, 0), Vector3(0.22, 0.56, 0.24)))
 	_npc.add_child(Vox.cube(legs, Vector3(0.13, 0.28, 0), Vector3(0.22, 0.56, 0.24)))
-	if miller:
+	if fisher:
+		# Rybaczka: koszula w niebieskie pasy, żółty kapelusz, wędka
+		_npc.add_child(Vox.cube(Color(0.95, 0.95, 0.98), Vector3(0, 0.86, 0), Vector3(0.6, 0.62, 0.36)))
+		for y in [0.72, 0.96]:
+			_npc.add_child(Vox.cube(Color(0.25, 0.45, 0.80), Vector3(0, y, 0), Vector3(0.62, 0.1, 0.38)))
+		_npc.add_child(Vox.cube(skin.darkened(0.05), Vector3(0, 1.42, 0), Vector3(0.46, 0.46, 0.46)))
+		_npc.add_child(Vox.cube(Color(0.95, 0.80, 0.20), Vector3(0, 1.70, 0), Vector3(0.70, 0.08, 0.70)))
+		_npc.add_child(Vox.cube(Color(0.95, 0.80, 0.20), Vector3(0, 1.80, 0), Vector3(0.40, 0.16, 0.40)))
+		_npc.add_child(Vox.cube(Color(0.40, 0.27, 0.15), Vector3(0.40, 1.3, 0.3), Vector3(0.06, 1.6, 0.06)))   # wędka
+	elif miller:
 		# Młynarz: biała koszula przyprószona mąką, brązowe spodnie, płaska czapka, worek mąki
 		_npc.add_child(Vox.cube(Color(0.95, 0.94, 0.90), Vector3(0, 0.86, 0), Vector3(0.62, 0.62, 0.38)))
 		_npc.add_child(Vox.cube(skin, Vector3(0, 1.42, 0), Vector3(0.48, 0.48, 0.48)))
@@ -674,7 +715,7 @@ func _spawn_npc(animate: bool) -> void:
 	for ex in [-0.1, 0.1]:
 		_npc.add_child(Vox.cube(Color(0.1, 0.1, 0.1), Vector3(ex, 1.48, 0.245), Vector3(0.08, 0.08, 0.02)))
 	var tag := Label3D.new()
-	tag.text = "Młynarz" if miller else ("Kowal" if smith else ("Zielarka" if herbalist else "Stolarz"))
+	tag.text = "Rybaczka" if fisher else "Młynarz" if miller else ("Kowal" if smith else ("Zielarka" if herbalist else "Stolarz"))
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.font_size = 40
 	tag.pixel_size = 0.013
@@ -692,7 +733,8 @@ func _spawn_npc(animate: bool) -> void:
 
 
 func _make_resources() -> void:
-	var taken := [Vector2(0, 4)]
+	var sp: Vector3 = cfg.get("start_pos", Vector3(0, 0, 4))
+	var taken := [Vector2(sp.x, sp.z)]
 	for id in sites:
 		taken.append(Vector2(sites[id].position.x, sites[id].position.z))
 	for i in range(-3, 1):
@@ -703,6 +745,10 @@ func _make_resources() -> void:
 	var plan: Array = cfg.resources
 	for entry in plan:
 		var placed := 0
+		var reg0: String = entry[2] if entry.size() > 2 else ""
+		if reg0.begins_with("lagoon"):
+			_place_in_lagoon(entry, taken)
+			continue
 		var tries := 0
 		while placed < entry[1] and tries < 2000:
 			tries += 1
@@ -716,7 +762,9 @@ func _make_resources() -> void:
 				var lid := region.substr(1)
 				if not sites.has(lid) or p.distance_to(Vector2(sites[lid].position.x, sites[lid].position.z)) > 9.0:
 					continue
-			if region != "" and not region.begins_with("@") and cfg.has("stream"):
+			if region == "sand" and not _sand.has(Vector2i(p)):
+				continue
+			if region in ["north", "south"] and cfg.has("stream"):
 				var north := _north_of_stream(Vector3(p.x, 0, p.y))
 				if (entry[2] == "north") != north:
 					continue
@@ -742,11 +790,7 @@ func _make_resources() -> void:
 			placed += 1
 			_spawn_resource(entry[0], Vector3(p.x, 0, p.y))
 			if region.begins_with("@"):
-				var mn: Node3D = resources[-1]
-				mn.set_locked(true)
-				if not _locked_nodes.has(region.substr(1)):
-					_locked_nodes[region.substr(1)] = []
-				_locked_nodes[region.substr(1)].append(mn)
+				_lock_node(resources[-1], region.substr(1))
 		if placed < entry[1]:
 			push_warning("Za mało miejsca na %s: %d/%d" % [entry[0], placed, entry[1]])
 	_make_sea_plants(taken)
@@ -779,13 +823,49 @@ func _make_sea_plants(taken: Array) -> void:
 		_spawn_resource("kelp", Vector3(p.x, 0, p.y))
 
 
+func _lock_node(n: Node3D, lid: String) -> void:
+	n.set_locked(true)
+	if not _locked_nodes.has(lid):
+		_locked_nodes[lid] = []
+	_locked_nodes[lid].append(n)
+
+
+# Surowce w wodzie laguny: "lagoon" = płycizna przy brzegu, "lagoon_deep" = środek (z „@id” = zablokowane do zbudowania id).
+func _place_in_lagoon(entry: Array, taken: Array) -> void:
+	var parts: PackedStringArray = str(entry[2]).split("@")
+	var deep: bool = parts[0] == "lagoon_deep"
+	var c: Vector2 = cfg.lagoon[0]
+	var r: float = float(cfg.lagoon[1])
+	var placed := 0
+	var tries := 0
+	while placed < int(entry[1]) and tries < 2000:
+		tries += 1
+		var ang := _rng.randf_range(0, TAU)
+		var dist := _rng.randf_range(1.0, r - 6.0) if deep else _rng.randf_range(r - 4.5, r - 1.8)
+		var p := (c + Vector2(cos(ang), sin(ang)) * dist).round()
+		if _land.has(Vector2i(p)):
+			continue
+		var ok := true
+		for q in taken:
+			if p.distance_to(q) < 2.6:
+				ok = false
+				break
+		if not ok or _near_any_site(Vector3(p.x, 0, p.y), 2.0):
+			continue
+		taken.append(p)
+		placed += 1
+		_spawn_resource(entry[0], Vector3(p.x, 0, p.y))
+		if parts.size() > 1:
+			_lock_node(resources[-1], parts[1])
+
+
 func _spawn_resource(kind: String, pos: Vector3) -> void:
 	var node := ResourceNode.new()
 	var visual := Node3D.new()
 	var on_sand := _sand.has(Vector2i(roundi(pos.x), roundi(pos.z)))
 	match kind:
 		"tree":
-			if on_sand and island == 1:
+			if (on_sand and island == 1) or island == 6:
 				_build_palm(visual)
 				node.setup("drewno", 4, visual, 0.6, Color(0.62, 0.48, 0.30), 1.3)
 			elif island == 5:
@@ -843,6 +923,31 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			for d in [Vector3(0.3, 0.85, 0.2), Vector3(-0.35, 0.6, 0.5), Vector3(0.5, 0.5, -0.3), Vector3(-0.2, 0.9, -0.2)]:
 				visual.add_child(Vox.cube(Color(0.10, 0.10, 0.12), d, Vector3(0.3, 0.26, 0.3)))
 			node.setup("wegiel", 4, visual, 0.8, Color(0.30, 0.30, 0.32), 1.7)
+		"coral":
+			# koralowiec w płytkiej wodzie: rozgałęzione kolorowe klocki wystające nad wodę (kilof)
+			var cc: Color = [Color(0.98, 0.45, 0.45), Color(0.98, 0.62, 0.30), Color(0.78, 0.45, 0.88)][_rng.randi() % 3]
+			visual.add_child(Vox.cube(cc.darkened(0.2), Vector3(0, -1.0, 0), Vector3(1.0, 0.6, 1.0)))
+			for b in [Vector3(0.25, -0.4, 0.1), Vector3(-0.3, -0.5, -0.2), Vector3(0.0, -0.2, -0.3), Vector3(-0.1, 0.0, 0.25), Vector3(0.35, -0.1, -0.25)]:
+				visual.add_child(Vox.cube(cc if b.y > -0.3 else cc.darkened(0.1), b, Vector3(0.22, 0.6, 0.22)))
+			node.setup("koral", 4, visual, 0.7, Color(0.80, 0.70, 0.60), 1.6)
+			node._stump.position.y = -0.9
+		"oyster":
+			# ostrygi na dnie laguny, jedna uchylona z perłą (nóż, tylko z maską)
+			for i in 3:
+				var o := Vector3(_rng.randf_range(-0.4, 0.4), -1.35, _rng.randf_range(-0.4, 0.4))
+				visual.add_child(Vox.cube(Color(0.55, 0.55, 0.60), o, Vector3(0.42, 0.14, 0.34)))
+				visual.add_child(Vox.cube(Color(0.70, 0.68, 0.72), o + Vector3(0, 0.12, -0.08), Vector3(0.40, 0.08, 0.26)))
+			visual.add_child(Vox.cube(Color(0.95, 0.95, 1.0), Vector3(0, -1.18, 0), Vector3(0.14, 0.14, 0.14)))
+			visual.add_child(Vox.cube(Color(1, 1, 1, 0.5), Vector3(0, -0.72, 0), Vector3(0.5, 0.04, 0.5)))   # bąbelki na powierzchni
+			node.setup("perly", 2, visual, 0.6, Color(0.50, 0.55, 0.58), 1.8)
+			node._stump.position.y = -1.3
+		"shell":
+			# muszle na plaży: kilka białych i różowych muszelek (nóż)
+			for i in 5:
+				var o := Vector3(_rng.randf_range(-0.45, 0.45), 0.08, _rng.randf_range(-0.45, 0.45))
+				visual.add_child(Vox.cube([Color(0.98, 0.92, 0.85), Color(1.0, 0.78, 0.75), Color(0.95, 0.85, 0.65)][i % 3], o, Vector3(0.24, 0.14, 0.2)))
+			visual.add_child(Vox.cube(Color(0.96, 0.70, 0.55), Vector3(0.1, 0.2, 0.0), Vector3(0.34, 0.26, 0.28)))   # duża muszla
+			node.setup("muszle", 3, visual, 0.55, Color(0.90, 0.82, 0.62), 1.0)
 		"reed":
 			# trzcina: gęsta kępa wysokich, płowych łodyg z brązowymi pałkami (nóż)
 			for i in 9:
@@ -1106,6 +1211,14 @@ func _make_decor() -> void:
 			items.append(_decor(p + Vector3(_rng.randf_range(-0.7, 0.7), h + 0.55, _rng.randf_range(-0.7, 0.7)), Vector3(0.18, 0.08, 0.18), rot, Color(0.98, 0.96, 0.92)))
 		_giant_mushrooms.append(p)
 	_add_multimesh(items, false)
+
+
+# Laguna atolu (wyspa 6). Z noise=true brzeg jest lekko poszarpany (tylko przy budowie terenu).
+func _in_lagoon(v: Vector2, noise := false) -> bool:
+	if not cfg.has("lagoon"):
+		return false
+	var r: float = float(cfg.lagoon[1]) + (_rng.randf_range(-0.6, 0.6) + 0.8 * sin(atan2(v.y - cfg.lagoon[0].y, v.x - cfg.lagoon[0].x) * 5.0) if noise else 0.0)
+	return v.distance_to(cfg.lagoon[0]) < r
 
 
 func _near_water_cell(cell: Vector2i) -> bool:
@@ -1430,6 +1543,8 @@ func _process(delta: float) -> void:
 	_boat.rotation.z = sin(_t * 1.2) * 0.04
 	if _wheel:
 		_wheel.rotation.z -= delta * 0.9
+	if _lantern_light:
+		_lantern_light.light_energy = 1.7 + sin(_t * 2.2) * 0.4
 	if in_title:
 		_title_camera()
 		player.animate(delta, false)
@@ -1450,7 +1565,8 @@ func _process(delta: float) -> void:
 	if moving:
 		_work_target = null
 		var dir := Vector3(input.x, 0, input.y)
-		var speed := stat("buty") * (SWIM_SPEED_FACTOR if in_water else 1.0)
+		var swim_f: float = 1.0 if int(stats.get("fisher", 0)) > 0 else SWIM_SPEED_FACTOR
+		var speed := stat("buty") * (swim_f if in_water else 1.0)
 		_move_player(dir * speed * delta)
 		player.face_dir(dir)
 		player.working = false
@@ -1785,7 +1901,7 @@ func _auto_actions(delta: float) -> void:
 			var amount: int = mini(near.yield_amount, cap - inventory[got])
 			inventory[got] += amount
 			stat_add("got_" + got, amount)
-			if not _on_land(near.position):
+			if not _on_land(near.position) and got == "liscie":
 				stat_add("got_kelp", amount)
 			if near.yield_amount > 1 and not near.is_available():
 				stat_add("big_tree_down" if got == "drewno" else "big_rock_down")
@@ -1881,6 +1997,19 @@ func _unlock_site(lid: String, animate: bool) -> void:
 
 func _unlock_mine_later() -> void:
 	rebuild_paths()
+
+
+# Światło latarenki (wyspa 6): ciepła lampa, która lekko pulsuje.
+var _lantern_light: OmniLight3D
+func _light_lantern() -> void:
+	if _lantern_light:
+		return
+	_lantern_light = OmniLight3D.new()
+	_lantern_light.position = sites["lighthouse"].position + Vector3(0, 7.0, 0)
+	_lantern_light.light_color = Color(1.0, 0.85, 0.5)
+	_lantern_light.omni_range = 9.0
+	_lantern_light.light_energy = 2.0
+	add_child(_lantern_light)
 
 
 # Koło wodne młyna (wyspa 5): drewniane szprychy i łopatki, obraca się bez końca.
@@ -2378,6 +2507,13 @@ func _on_site_built(id: String) -> void:
 	if island == 3 and id == site_order[-1]:
 		_spawn_npc(true)
 	_unlock_site(id, true)
+	if sites[id].project in ["boardwalk", "stilt_harbor"]:
+		_open_walkway(id)
+	if sites[id].project == "stilt_harbor":
+		stat_flag("fisher")
+		_spawn_npc(true)
+	if sites[id].project == "lantern":
+		_light_lantern()
 	if sites[id].project == "mill":
 		_make_wheel(true)
 		stat_flag("miller")
@@ -2447,6 +2583,17 @@ func find_path(from: Vector3, to: Vector3) -> Array:
 	for i in range(1, ids.size()):
 		out.append(Vector2(ids[i].x, ids[i].y))
 	return out
+
+
+# Kładka (wyspa 5) i przystań (wyspa 6): po ukończeniu po pomoście się chodzi, a nie pływa.
+func _open_walkway(id: String) -> void:
+	var bs: Node3D = sites[id]
+	var he: Vector2 = bs.half_ext
+	for x in range(floori(bs.position.x - he.x + 0.5), ceili(bs.position.x + he.x - 0.5) + 1):
+		for z in range(floori(bs.position.z - he.y + 0.5), ceili(bs.position.z + he.y - 0.5) + 1):
+			_land[Vector2i(x, z)] = true
+	if _astar:
+		rebuild_paths()
 
 
 func _open_bridge() -> void:

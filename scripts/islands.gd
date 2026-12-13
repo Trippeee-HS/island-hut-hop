@@ -140,12 +140,40 @@ const ISLANDS := {
 			"where": {"glina": "wykop ją łopatą z rudych kopców", "piasek": "nabierz go z żółtych kopczyków"}}],
 		"site_done": ["Młyn wodny ukończony!", "Młynarz zamieszkał nad rzeką."],
 		"all_done": ["Rzeczne Mokradła ukończone!", "Nagroda Młynarza: pomocnik nosi 6 surowców naraz zamiast 3."],
-		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 6 wkrótce.",
+		"next_hint": "Wejdź na pomost i popłyń na wyspę 6: Koralowa Laguna.",
+	},
+	6: {
+		"name": "Koralowa Laguna",
+		"seed": 6161,
+		"radius": 30.0,
+		"coast": [1.4, 7, 0.9],
+		"sand_band": 2.4,
+		"grass": [Color(0.40, 0.72, 0.34), Color(0.34, 0.66, 0.30)],
+		"pier_dir": Vector2(0.0, 1.0),
+		# atol: pierścień lądu wokół płytkiej, turkusowej laguny (można w niej pływać i nurkować)
+		"lagoon": [Vector2(0, -4), 13.0],
+		"start_pos": Vector3(0, 0, 18),
+		"chest_pos": Vector3(-3, 0, 21),
+		"flowers": 0.10,
+		"sites": [
+			{"id": "hut", "project": "fishing_hut", "pos": Vector3(-8, 0, 16)},
+			{"id": "smokehouse", "project": "smokehouse", "pos": Vector3(9, 0, 16)},
+			{"id": "lighthouse", "project": "lantern", "pos": Vector3(3, 0, -24)},
+			{"id": "harbor", "project": "stilt_harbor", "pos": Vector3(-4, 0, 8.5)},
+		],
+		"goals": ["hut", "smokehouse", "lighthouse", "harbor"],
+		# "lagoon"/"lagoon_deep" = w wodzie laguny; "sand" = na plaży; "…@hut" = dopiero po zbudowaniu chatki (maska)
+		"resources": [["big_tree", 2, ""], ["big_rock", 2, ""], ["coral", 12, "lagoon"], ["oyster", 8, "lagoon_deep@hut"],
+			["shell", 10, "sand"], ["tree", 18, ""], ["rock", 10, ""], ["bush", 8, ""]],
+		"items": ["drewno", "liscie", "kamien", "koral", "muszle", "perly"],
+		"site_done": ["Przystań ukończona!", "Rybaczka przypłynęła do laguny."],
+		"all_done": ["Koralowa Laguna ukończona!", "Nagroda Rybaczki: w wodzie poruszasz się tak szybko jak na lądzie."],
+		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 7 wkrótce.",
 	},
 }
 
 # Wyspy, które pokazujemy jako „wkrótce” na mapie rejsów.
-const COMING := {6: "Koralowa Laguna"}
+const COMING := {7: "Mroźny Szczyt"}
 
 
 static func get_island(id: int) -> Dictionary:
