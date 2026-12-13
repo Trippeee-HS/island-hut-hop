@@ -9,7 +9,7 @@ const Player = preload("res://scripts/player.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 
-const GAME_VERSION := "0.04"
+const GAME_VERSION := "0.05"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 const ISLAND_R := 11.0
 const DELIVER_INTERVAL := 0.32    # co ile sekund postać wkłada surowiec na budowę
@@ -34,7 +34,7 @@ const UPGRADES := [
 		"costs": [{"drewno": 8, "liscie": 6}, {"drewno": 12, "liscie": 10, "kamien": 6},
 			{"drewno": 16, "liscie": 14, "kamien": 12}, {"drewno": 22, "liscie": 18, "kamien": 16}]},
 	{"id": "narzedzia", "name": "Narzędzia", "stat": "Uderzenie co", "unit": " s",
-		"values": [0.45, 0.37, 0.30, 0.25, 0.20],
+		"values": [0.90, 0.74, 0.60, 0.50, 0.40],
 		"costs": [{"kamien": 6, "drewno": 4}, {"kamien": 10, "drewno": 8},
 			{"kamien": 14, "drewno": 12}, {"kamien": 18, "drewno": 16}]},
 	{"id": "buty", "name": "Buty", "stat": "Prędkość", "unit": "",
@@ -113,6 +113,9 @@ var _was_in_water := false
 var _swim_sound_cd := 0.0
 var _place_sound_cd := 0.0
 var _shake := 0.0
+var _combo := 0          # kolejne oddane surowce grają coraz wyższe nuty
+var _combo_time := -10.0
+const COMBO_STEPS := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]   # skala pentatoniczna (półtony)
 
 
 func _ready() -> void:
@@ -626,11 +629,19 @@ func _auto_actions(delta: float) -> void:
 		_deliver_cd -= delta
 		if _deliver_cd <= 0.0:
 			_deliver_cd = DELIVER_INTERVAL
+			var stage_before: int = site.stage
 			var item: String = site.deliver_one(inventory)
 			if item != "":
 				player.working = true
 				player.face_point(site.global_position)
-				_fly_item(item)
+				if _t - _combo_time > 1.5:
+					_combo = 0
+				_combo_time = _t
+				var step: int = COMBO_STEPS[mini(_combo, COMBO_STEPS.size() - 1)]
+				_combo += 1
+				var finished_item: bool = site.stage == stage_before and \
+					int(site.delivered.get(item, 0)) >= int(site.stages[site.stage].cost[item])
+				_fly_item(item, pow(2.0, step / 12.0), finished_item)
 				_warned = ""
 				_mark_dirty()
 				hud.refresh()
@@ -680,7 +691,7 @@ func _mark_dirty(now := false) -> void:
 
 func _update_boat_interaction() -> void:
 	var near := Vector2(player.position.x - _pier_end.x, player.position.z - _pier_end.z).length() < 1.8
-	hud.set_sail_visible(near and boat_repaired and not hud.menu_open())
+	hud.set_sail_visible(near and boat_repaired and not hud.modal_open())
 	if near and not boat_repaired and not _boat_warned:
 		_boat_warned = true
 		hud.show_toast("Łódź jest rozbita. Ukończ szałas, żeby ją naprawić.")
@@ -811,7 +822,7 @@ func _spawn_chips(item: String, from: Vector3) -> void:
 				player.bag_bump())
 
 
-func _fly_item(item: String) -> void:
+func _fly_item(item: String, pitch := 1.0, finished_item := false) -> void:
 	var c := Vox.cube(ITEM_COLORS[item], player.position + Vector3(0, 1.3, 0), Vector3(0.3, 0.3, 0.3))
 	add_child(c)
 	var end := SITE_POS + Vector3(_rng.randf_range(-1.5, 1.5), 1.0 + site.stage * 1.2, _rng.randf_range(-1.5, 1.5))
@@ -822,7 +833,11 @@ func _fly_item(item: String) -> void:
 	tw.tween_property(c, "position:y", maxf(c.position.y, end.y) + 1.6, dur * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(c, "rotation", Vector3(2, 3, 0), dur)
 	tw.chain().tween_property(c, "position:y", end.y, dur * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.chain().tween_callback(func(): sfx.play("deliver", 0.12, 0.8))
+	tw.chain().tween_callback(func():
+		sfx.play("deliver", 0.0, 0.9, pitch)
+		if finished_item:
+			sfx.play("item_done", 0.0, 0.8)
+			_float_text("%s gotowe!" % ITEM_NAMES[item], SITE_POS + Vector3(0, 3.5, 0)))
 	tw.chain().tween_property(c, "scale", Vector3(0.01, 0.01, 0.01), 0.12)
 	tw.chain().tween_callback(c.queue_free)
 

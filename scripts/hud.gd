@@ -48,6 +48,7 @@ func build(p_main: Node) -> void:
 	_build_top()
 	_build_toast()
 	_build_bottom()
+	_build_dim()
 	_build_upgrades()
 	_build_menu()
 	_build_settings()
@@ -259,6 +260,54 @@ func _build_bottom() -> void:
 	ui.add_child(_sail_button)
 
 
+# Przyciemnienie tła pod otwartym oknem; blokuje dotyk elementów pod spodem.
+var _dim: ColorRect
+
+
+func _build_dim() -> void:
+	_dim = ColorRect.new()
+	_dim.color = Color(0.02, 0.04, 0.08, 0.62)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim.visible = false
+	_dim.gui_input.connect(func(ev):
+		# dotknięcie poza oknem zamyka ulepszenia i okno aktualizacji (menu zamyka się przyciskiem)
+		if ev is InputEventMouseButton and ev.pressed:
+			if _upg_panel.visible:
+				toggle_upgrades()
+			elif _update_panel and _update_panel.visible and _update_state != "downloading":
+				_update_panel.visible = false
+				_sync_modal())
+	ui.add_child(_dim)
+
+
+func _modal_panels() -> Array:
+	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel]
+
+
+func modal_open() -> bool:
+	for p in _modal_panels():
+		if p and p.visible:
+			return true
+	return false
+
+
+func _sync_modal() -> void:
+	var top: Control = null
+	for p in _modal_panels():
+		if p and p.visible:
+			top = p
+	_dim.visible = top != null
+	if top:
+		var ti := top.get_index()
+		ui.move_child(_dim, ti - 1 if _dim.get_index() < ti else ti)
+		_toast_panel.modulate.a = 0.0
+	joystick.enabled = top == null and not _fade.visible
+	for c in _late_blockers + [_update_panel]:
+		if c and not joystick.blockers.has(c):
+			joystick.blockers.append(c)
+
+
 func set_sail_visible(v: bool) -> void:
 	_sail_button.visible = v
 
@@ -451,10 +500,7 @@ func menu_open() -> bool:
 
 
 func _update_input_lock() -> void:
-	joystick.enabled = not (menu_open() or _upg_panel.visible or _fade.visible)
-	for c in _late_blockers:
-		if not joystick.blockers.has(c):
-			joystick.blockers.append(c)
+	_sync_modal()
 
 
 # ---------- Nowa wersja ----------
@@ -531,9 +577,7 @@ func _open_update_panel() -> void:
 
 
 func _update_input() -> void:
-	joystick.enabled = not (_update_panel.visible or menu_open() or _upg_panel.visible or _fade.visible)
-	if not joystick.blockers.has(_update_panel):
-		joystick.blockers.append(_update_panel)
+	_sync_modal()
 
 
 func _on_update_go() -> void:

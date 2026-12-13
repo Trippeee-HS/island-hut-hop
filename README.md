@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.04** (prototyp, Faza 0: pierwsza wyspa)
+**Aktualna wersja: 0.05** (prototyp, Faza 0: pierwsza wyspa)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,15 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.05
+- Zbieranie surowców jest 2 razy wolniejsze na każdym poziomie narzędzi (na start uderzenie co 0,9 s).
+- Oddawanie materiałów daje więcej satysfakcji:
+  - każdy kolejny oddany surowiec gra nutę wyżej i powstaje z tego melodia,
+  - komplet jednego surowca na etap kończy dzwonek i napis „… gotowe!”,
+  - nowy, cieplejszy dźwięk oddania i miękki „pop” stawianych klocków.
+- Okna (menu, ustawienia, ulepszenia, aktualizacja) przyciemniają resztę ekranu i blokują przyciski w tle. Dotknięcie poza oknem ulepszeń lub aktualizacji je zamyka.
+- To pierwsza wersja, na którą można zaktualizować grę z poziomu 0.04 przyciskiem w grze.
 
 ### 0.04
 - Wbudowana aktualizacja bez dodatkowych aplikacji. Gdy jest nowa wersja, dotknij „Aktualizuj do …”. Gra pobierze plik z paskiem postępu i otworzy instalator Androida, a Ty potwierdzasz jednym dotknięciem.

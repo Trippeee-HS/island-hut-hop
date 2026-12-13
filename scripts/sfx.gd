@@ -3,7 +3,7 @@
 extends Node
 
 const NAMES := ["chop", "stone", "leaves", "pickup", "deliver", "place", "stage", "complete",
-	"upgrade", "splash", "swim", "click"]
+	"upgrade", "splash", "swim", "click", "item_done"]
 const POOL := 8
 
 var sound_volume := 0.8   # 0..1
@@ -30,13 +30,13 @@ func _ready() -> void:
 	_music.play()
 
 
-func play(sound_name: String, pitch_spread := 0.08, volume := 1.0) -> void:
+func play(sound_name: String, pitch_spread := 0.08, volume := 1.0, pitch := 1.0) -> void:
 	if sound_volume <= 0.001 or not _streams.has(sound_name):
 		return
 	var p: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % POOL
 	p.stream = _streams[sound_name]
-	p.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
+	p.pitch_scale = pitch * (1.0 + randf_range(-pitch_spread, pitch_spread))
 	p.volume_db = linear_to_db(maxf(sound_volume * volume, 0.0001))
 	p.play()
 
