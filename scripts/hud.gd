@@ -719,7 +719,7 @@ func _refresh_upgrades() -> bool:
 		var cost: Dictionary = u.costs[lvl]
 		var ok: bool = main.can_afford(cost)
 		any_affordable = any_affordable or ok
-		r.effect.text = "%s: %s → %s" % [u.stat, main.fmt_value(u, u.values[lvl]), main.fmt_value(u, u.values[lvl + 1])]
+		r.effect.text = "%s: %s\u00a0→\u00a0%s" % [u.stat, main.fmt_value(u, u.values[lvl], false), main.fmt_value(u, u.values[lvl + 1])]
 		r.cost.text = "Koszt: " + main.cost_text(cost)
 		r.cost.add_theme_color_override("font_color", Color(0.6, 1, 0.6) if ok else Color(1, 0.6, 0.55))
 		r.button.disabled = not ok

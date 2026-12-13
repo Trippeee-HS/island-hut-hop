@@ -2,15 +2,22 @@
 extends Node3D
 
 const Vox = preload("res://scripts/voxel.gd")
-# Kolory główki narzędzia: kamień, miedź, żelazo, stal, kryształ
+# Kolor metalu narzędzi wg poziomu: kamień, miedź, żelazo, stal, kryształ
 const TOOL_COLORS := [Color(0.62, 0.62, 0.64), Color(0.80, 0.50, 0.28), Color(0.78, 0.78, 0.82), Color(0.55, 0.65, 0.85), Color(0.45, 0.95, 1.0)]
+# Zamach dla każdego narzędzia: kąt ręki w uderzeniu i w pełnym zamachu
+const SWING := {"axe": [-0.45, -2.6], "pickaxe": [-0.35, -2.8], "knife": [-0.8, -1.7]}
 
 var working := false
 var swimming := false
+var work_mode := "strike"   # "strike" (uderzanie narzędziem) albo "throw" (oddawanie na budowę)
+var work_phase := 0.0       # 0 = moment uderzenia, 1 = tuż przed kolejnym (ustawiane przez grę)
+var tool_kind := "axe"
+
 var _model: Node3D
 var _arm: Node3D
 var _arm_l: Node3D
-var _tool_head: MeshInstance3D
+var _tools := {}
+var _metal := []
 var _backpack: MeshInstance3D
 var _legs := []
 var _t := 0.0
@@ -42,19 +49,56 @@ func _ready() -> void:
 	_arm_l.add_child(Vox.cube(shirt, Vector3(0, -0.23, 0), Vector3(0.18, 0.5, 0.22)))
 	_model.add_child(_arm_l)
 
-	# Prawa ręka z narzędziem (obraca się przy pracy)
+	# Prawa ręka z narzędziem
 	_arm = Node3D.new()
 	_arm.position = Vector3(0.37, 1.1, 0)
 	_arm.add_child(Vox.cube(shirt, Vector3(0, -0.23, 0), Vector3(0.18, 0.5, 0.22)))
-	_arm.add_child(Vox.cube(Color(0.5, 0.33, 0.18), Vector3(0, -0.45, 0.25), Vector3(0.08, 0.08, 0.5)))
-	_tool_head = Vox.cube(TOOL_COLORS[0], Vector3(0, -0.38, 0.48), Vector3(0.1, 0.24, 0.1))
-	_arm.add_child(_tool_head)
 	_model.add_child(_arm)
+	_build_tools()
+	use_tool("axe")
 
 	_backpack = Vox.cube(Color(0.55, 0.40, 0.22), Vector3.ZERO)
 	_model.add_child(_backpack)
 	set_bag_level(0)
 	_apply_xray(self)
+
+
+# Siekiera (drewno), kilof (kamień) i nóż (liście, wodorosty). Trzonek wzdłuż +Z od dłoni.
+func _build_tools() -> void:
+	var wood := Color(0.5, 0.33, 0.18)
+	var metal := TOOL_COLORS[0]
+	var axe := Node3D.new()
+	axe.add_child(Vox.cube(wood, Vector3(0, 0, 0.25), Vector3(0.07, 0.07, 0.62)))
+	var axe_head := Vox.cube(metal, Vector3(0, 0.09, 0.5), Vector3(0.06, 0.28, 0.2))
+	axe.add_child(axe_head)
+	axe.add_child(Vox.cube(metal.lightened(0.3), Vector3(0, 0.22, 0.5), Vector3(0.065, 0.04, 0.22)))
+	var pick := Node3D.new()
+	pick.add_child(Vox.cube(wood, Vector3(0, 0, 0.25), Vector3(0.07, 0.07, 0.62)))
+	var pick_head := Vox.cube(metal, Vector3(0, 0, 0.54), Vector3(0.08, 0.5, 0.1))
+	pick.add_child(pick_head)
+	var tip1 := Vox.cube(metal, Vector3(0, 0.27, 0.49), Vector3(0.06, 0.1, 0.08))
+	var tip2 := Vox.cube(metal, Vector3(0, -0.27, 0.49), Vector3(0.06, 0.1, 0.08))
+	pick.add_child(tip1)
+	pick.add_child(tip2)
+	var knife := Node3D.new()
+	knife.add_child(Vox.cube(Color(0.3, 0.2, 0.12), Vector3(0, 0, 0.06), Vector3(0.07, 0.07, 0.2)))
+	knife.add_child(Vox.cube(Color(0.25, 0.25, 0.28), Vector3(0, 0, 0.17), Vector3(0.12, 0.1, 0.03)))
+	var blade := Vox.cube(metal, Vector3(0, 0.01, 0.36), Vector3(0.03, 0.09, 0.36))
+	knife.add_child(blade)
+	_metal = [axe_head, pick_head, tip1, tip2, blade]
+	for pair in [["axe", axe], ["pickaxe", pick], ["knife", knife]]:
+		pair[1].position = Vector3(0, -0.45, 0.02)
+		pair[1].visible = false
+		_arm.add_child(pair[1])
+		_tools[pair[0]] = pair[1]
+
+
+func use_tool(kind: String) -> void:
+	if not _tools.has(kind):
+		return
+	tool_kind = kind
+	for k in _tools:
+		_tools[k].visible = k == kind
 
 
 # Każdy klocek postaci dostaje nakładkę-sylwetkę widoczną przez przeszkody.
@@ -72,10 +116,11 @@ func set_bag_level(level: int) -> void:
 
 
 func set_tool_level(level: int) -> void:
-	_tool_head.material_override = Vox.mat(TOOL_COLORS[clampi(level, 0, TOOL_COLORS.size() - 1)])
+	var m := Vox.mat(TOOL_COLORS[clampi(level, 0, TOOL_COLORS.size() - 1)])
+	for part in _metal:
+		part.material_override = m
 
 
-# Krótkie podskoczenie (np. po ulepszeniu).
 func bounce() -> void:
 	var tw := create_tween()
 	tw.tween_property(_model, "scale", Vector3(1.15, 0.85, 1.15), 0.08)
@@ -83,7 +128,6 @@ func bounce() -> void:
 	tw.tween_property(_model, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK)
 
 
-# Plecak "łapie" surowiec.
 func bag_bump() -> void:
 	var tw := create_tween()
 	_backpack.scale = Vector3(1.25, 1.25, 1.25)
@@ -100,23 +144,45 @@ func face_point(p: Vector3) -> void:
 	face_dir(p - global_position, 0.35)
 
 
+# Kąt ręki zsynchronizowany z uderzeniami: w fazie 0 narzędzie trafia w cel,
+# potem ręka się cofa, unosi do zamachu i szybko opada dokładnie na kolejne uderzenie.
+func _strike_angle(p: float) -> float:
+	var s: Array = SWING[tool_kind]
+	var hit: float = s[0]
+	var up: float = s[1]
+	if p < 0.12:
+		return lerpf(hit + 0.15, hit - 0.1, p / 0.12)          # odbicie po trafieniu
+	if p < 0.8:
+		var k := smoothstep(0.12, 0.8, p)
+		return lerpf(hit - 0.1, up, k)                         # powolny zamach
+	var d := (p - 0.8) / 0.2
+	return lerpf(up, hit, d * d)                               # szybkie uderzenie
+
+
 func animate(delta: float, moving: bool) -> void:
 	_t += delta
+	var strike := working and work_mode == "strike"
 	if swimming:
-		# Pływanie: obie ręce zagarniają wodę, postać lekko się kołysze
 		var s := _t * (7.0 if moving else 3.0)
-		_arm.rotation.x = -1.2 + sin(s) * 1.0
 		_arm_l.rotation.x = -1.2 + sin(s + PI) * 1.0
+		_arm.rotation.x = _strike_angle(work_phase) if strike else -1.2 + sin(s) * 1.0
 		_legs[0].rotation.x = sin(s * 2.0) * 0.4
 		_legs[1].rotation.x = -sin(s * 2.0) * 0.4
 		_model.position.y = sin(_t * 2.5) * 0.05
+		_model.rotation.x = 0.0
 		return
 	var swing := sin(_t * 12.0) * 0.6 if moving else 0.0
 	_legs[0].rotation.x = swing
 	_legs[1].rotation.x = -swing
 	_arm_l.rotation.x = lerpf(_arm_l.rotation.x, swing * 0.6, 0.3)
-	if working:
-		_arm.rotation.x = -absf(sin(_t * 9.0)) * 1.8
+	if strike:
+		_arm.rotation.x = _strike_angle(work_phase)
+		# całe ciało lekko pochyla się przy uderzeniu
+		_model.rotation.x = lerpf(_model.rotation.x, 0.12 if work_phase > 0.85 or work_phase < 0.1 else -0.04, 0.35)
+	elif working:
+		_arm.rotation.x = -absf(sin(_t * 6.0)) * 1.4   # oddawanie surowców
+		_model.rotation.x = lerpf(_model.rotation.x, 0.0, 0.3)
 	else:
 		_arm.rotation.x = lerpf(_arm.rotation.x, -swing * 0.6, 0.3)
+		_model.rotation.x = lerpf(_model.rotation.x, 0.0, 0.3)
 	_model.position.y = absf(sin(_t * 12.0)) * 0.06 if moving else 0.0

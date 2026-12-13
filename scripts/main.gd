@@ -12,7 +12,7 @@ const Sfx = preload("res://scripts/sfx.gd")
 const GAME_VERSION := "0.05"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 const ISLAND_R := 11.0
-const DELIVER_INTERVAL := 0.32    # co ile sekund postać wkłada surowiec na budowę
+const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
 const SWIM_Y := -0.85
 const SWIM_SPEED_FACTOR := 0.6
 const REACH := 1.5
@@ -25,11 +25,12 @@ const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień
 const ITEM_NAMES_LOWER := {"drewno": "drewno", "liscie": "liście", "kamien": "kamień"}
 const ITEM_COLORS := {"drewno": Color(0.55, 0.36, 0.20), "liscie": Color(0.30, 0.62, 0.25), "kamien": Color(0.6, 0.6, 0.62)}
 const HIT_SOUNDS := {"drewno": "chop", "liscie": "leaves", "kamien": "stone"}
+const TOOLS := {"drewno": "axe", "liscie": "knife", "kamien": "pickaxe"}
 
 # Ulepszenia: wartości na kolejnych poziomach i koszt przejścia na następny.
 # Plecak ma osobny limit na każdy surowiec, więc drewno nie zablokuje miejsca na kamień.
 const UPGRADES := [
-	{"id": "plecak", "name": "Plecak", "stat": "Miejsce na każdy surowiec", "unit": " szt.",
+	{"id": "plecak", "name": "Plecak", "stat": "Miejsce na surowiec", "unit": " szt.",
 		"values": [12, 16, 22, 28, 35],
 		"costs": [{"drewno": 8, "liscie": 6}, {"drewno": 12, "liscie": 10, "kamien": 6},
 			{"drewno": 16, "liscie": 14, "kamien": 12}, {"drewno": 22, "liscie": 18, "kamien": 16}]},
@@ -113,9 +114,7 @@ var _was_in_water := false
 var _swim_sound_cd := 0.0
 var _place_sound_cd := 0.0
 var _shake := 0.0
-var _combo := 0          # kolejne oddane surowce grają coraz wyższe nuty
-var _combo_time := -10.0
-const COMBO_STEPS := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]   # skala pentatoniczna (półtony)
+var _work_target: Node3D = null
 
 
 func _ready() -> void:
@@ -339,6 +338,34 @@ func _make_resources() -> void:
 			taken.append(p)
 			placed += 1
 			_spawn_resource(entry[0], Vector3(p.x, 0, p.y))
+	_make_sea_plants(taken)
+
+
+# Wodorosty w morzu wokół wyspy: dają liście, więc pływanie się opłaca.
+# Część rośnie dalej, niż sięga podstawowy zasięg pływania (trzeba ulepszyć płetwy).
+func _make_sea_plants(taken: Array) -> void:
+	var pier_angle := atan2(_pier_dir.y, _pier_dir.x)
+	var placed := 0
+	var tries := 0
+	while placed < 9 and tries < 600:
+		tries += 1
+		var ang := _rng.randf_range(0, TAU)
+		if absf(angle_difference(ang, pier_angle)) < 0.45:
+			continue
+		var dist := ISLAND_R + (_rng.randf_range(1.2, 2.8) if placed < 6 else _rng.randf_range(3.6, 5.6))
+		var p := Vector2(cos(ang), sin(ang)) * dist
+		if _land.has(Vector2i(p.round())):
+			continue
+		var ok := true
+		for q in taken:
+			if p.distance_to(q) < 2.6:
+				ok = false
+				break
+		if not ok:
+			continue
+		taken.append(p)
+		placed += 1
+		_spawn_resource("kelp", Vector3(p.x, 0, p.y))
 
 
 func _spawn_resource(kind: String, pos: Vector3) -> void:
@@ -367,6 +394,19 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			for berry in [Vector3(0.45, 0.6, 0.45), Vector3(-0.4, 0.75, 0.3), Vector3(0.2, 1.15, 0.2)]:
 				visual.add_child(Vox.cube(Color(0.85, 0.2, 0.25), berry, Vector3(0.18, 0.18, 0.18)))
 			node.setup("liscie", 3, visual, 0.7, Color(0.35, 0.28, 0.16), 1.7)
+		"kelp":
+			var k1 := Color(0.20, 0.45, 0.22)
+			var k2 := Color(0.32, 0.52, 0.18)
+			for s in [Vector3(0, 0, 0), Vector3(0.35, 0, 0.2), Vector3(-0.3, 0, 0.25), Vector3(0.1, 0, -0.35)]:
+				var h := _rng.randf_range(1.6, 2.4)
+				for i in int(h / 0.4):
+					var sway := sin(i * 0.9 + s.x * 5.0) * 0.08
+					visual.add_child(Vox.cube(k1 if i % 2 == 0 else k2, s + Vector3(sway, -1.7 + i * 0.4, 0), Vector3(0.16, 0.42, 0.16)))
+			for pad in [Vector3(0.45, -0.66, -0.3), Vector3(-0.5, -0.66, -0.2), Vector3(0.0, -0.66, 0.5)]:
+				visual.add_child(Vox.cube(Color(0.30, 0.62, 0.25), pad, Vector3(0.5, 0.06, 0.5)))
+			visual.add_child(Vox.cube(Color(0.95, 0.85, 0.3), Vector3(0.45, -0.6, -0.3), Vector3(0.14, 0.1, 0.14)))
+			node.setup("liscie", 3, visual, 0.6, Color(0.20, 0.40, 0.20), 0.9)
+			node._stump.position.y = -0.68
 	node.position = pos
 	node.rotation.y = _rng.randf_range(0, TAU)
 	add_child(node)
@@ -487,12 +527,11 @@ func can_afford(cost: Dictionary) -> bool:
 	return true
 
 
-func fmt_value(u: Dictionary, v: float) -> String:
-	if u.id == "narzedzia":
-		return "%.2f%s" % [v, u.unit]
-	if u.id == "buty":
-		return "%.1f%s" % [v, u.unit]
-	return "%d%s" % [int(v), u.unit]
+# Liczba z jednostką; spacja przed jednostką jest twarda (\u00a0), żeby jednostka nie spadała do nowej linii.
+func fmt_value(u: Dictionary, v: float, with_unit := true) -> String:
+	var n := "%.2f" % v if u.id == "narzedzia" else ("%.1f" % v if u.id == "buty" else "%d" % int(v))
+	var unit: String = str(u.unit).strip_edges()
+	return n + ("\u00a0" + unit if with_unit and unit != "" else "")
 
 
 func cost_text(cost: Dictionary) -> String:
@@ -544,6 +583,7 @@ func _process(delta: float) -> void:
 		sfx.play("splash")
 	_was_in_water = in_water
 	if moving:
+		_work_target = null
 		var dir := Vector3(input.x, 0, input.y)
 		var speed := stat("buty") * (SWIM_SPEED_FACTOR if in_water else 1.0)
 		_move_player(dir * speed * delta)
@@ -633,15 +673,11 @@ func _auto_actions(delta: float) -> void:
 			var item: String = site.deliver_one(inventory)
 			if item != "":
 				player.working = true
+				player.work_mode = "throw"
 				player.face_point(site.global_position)
-				if _t - _combo_time > 1.5:
-					_combo = 0
-				_combo_time = _t
-				var step: int = COMBO_STEPS[mini(_combo, COMBO_STEPS.size() - 1)]
-				_combo += 1
 				var finished_item: bool = site.stage == stage_before and \
 					int(site.delivered.get(item, 0)) >= int(site.stages[site.stage].cost[item])
-				_fly_item(item, pow(2.0, step / 12.0), finished_item)
+				_fly_item(item, 1.0, finished_item)
 				_warned = ""
 				_mark_dirty()
 				hud.refresh()
@@ -664,15 +700,24 @@ func _auto_actions(delta: float) -> void:
 			best = d
 			near = r
 	if near == null:
+		_work_target = null
 		if full_near and _warned != full_near.item:
 			_warned = full_near.item
 			hud.show_toast("Brak miejsca na %s! Zanieś je na budowę albo ulepsz plecak." % ITEM_NAMES_LOWER[full_near.item])
 		return
+	var interval := stat("narzedzia")
+	if near != _work_target:
+		_work_target = near
+		_action_cd = interval          # pełny zamach przed pierwszym uderzeniem
 	player.working = true
+	player.work_mode = "strike"
+	player.use_tool(TOOLS[near.item])
 	player.face_point(near.global_position)
 	_action_cd -= delta
+	player.work_phase = clampf(1.0 - _action_cd / interval, 0.0, 1.0)
 	if _action_cd <= 0.0:
-		_action_cd = stat("narzedzia")
+		_action_cd += interval
+		player.work_phase = 0.0
 		var got: String = near.hit()
 		if got != "":
 			inventory[got] += 1
@@ -762,9 +807,7 @@ func _on_block_placed(pos: Vector3) -> void:
 		tw.tween_property(c, "position", c.position + dir * 0.8 + Vector3(0, 0.25, 0), 0.35)
 		tw.tween_property(c, "scale", Vector3(0.05, 0.05, 0.05), 0.35)
 		tw.chain().tween_callback(c.queue_free)
-	if _place_sound_cd <= 0.0:
-		_place_sound_cd = 0.1
-		sfx.play("place", 0.15, 0.8)
+	sfx.play("place", 0.03, 0.9)
 
 
 # ---------- Podróż ----------
@@ -826,7 +869,7 @@ func _fly_item(item: String, pitch := 1.0, finished_item := false) -> void:
 	var c := Vox.cube(ITEM_COLORS[item], player.position + Vector3(0, 1.3, 0), Vector3(0.3, 0.3, 0.3))
 	add_child(c)
 	var end := SITE_POS + Vector3(_rng.randf_range(-1.5, 1.5), 1.0 + site.stage * 1.2, _rng.randf_range(-1.5, 1.5))
-	var dur := 0.6
+	var dur := 0.8
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(c, "position:x", end.x, dur)
 	tw.tween_property(c, "position:z", end.z, dur)
@@ -834,7 +877,7 @@ func _fly_item(item: String, pitch := 1.0, finished_item := false) -> void:
 	tw.tween_property(c, "rotation", Vector3(2, 3, 0), dur)
 	tw.chain().tween_property(c, "position:y", end.y, dur * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.chain().tween_callback(func():
-		sfx.play("deliver", 0.0, 0.9, pitch)
+		sfx.play("deliver", 0.0, 0.45, pitch)
 		if finished_item:
 			sfx.play("item_done", 0.0, 0.8)
 			_float_text("%s gotowe!" % ITEM_NAMES[item], SITE_POS + Vector3(0, 3.5, 0)))

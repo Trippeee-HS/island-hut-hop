@@ -55,6 +55,14 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 
 ### 0.06 (w przygotowaniu)
 - Postać porusza się na starcie o 30% wolniej (prędkość 3,5 zamiast 5,0). Buty przyspieszają ją do 5,8.
+- Osobne narzędzia: siekiera do drewna, kilof do kamienia, nóż do liści i wodorostów. Ich kolor zależy od poziomu narzędzi.
+- Animacja zamachu jest zgrana z szybkością zbierania: narzędzie trafia w cel dokładnie w chwili uderzenia, a po ulepszeniu przyspiesza razem z nim.
+- Wodorosty w morzu wokół wyspy dają liście. Część rośnie dalej i trzeba ulepszyć płetwy, żeby do nich dopłynąć.
+- Budowa:
+  - każdy klocek pojawia się osobno, w równym rytmie, z własnym, zawsze tym samym dźwiękiem drewnianego „toku”,
+  - rosnąca melodia przy oddawaniu została usunięta,
+  - oddawanie jest wolniejsze (co 0,45 s), a lot surowca na budowę dłuższy.
+- W panelu ulepszeń jednostka nie spada już sama do nowej linii (np. „12 → 16 szt.”).
 
 ### 0.05
 - Zbieranie surowców jest 2 razy wolniejsze na każdym poziomie narzędzi (na start uderzenie co 0,9 s).

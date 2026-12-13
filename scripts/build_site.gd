@@ -20,6 +20,8 @@ var half_size := 2.5      # połowa szerokości podstawy (do kolizji)
 var _label: Label3D
 var _nodes := []          # klocki aktualnego etapu (najpierw jako "duchy")
 var _shown := 0
+var _queue := []          # klocki czekające na pojawienie się (po jednym, każdy z dźwiękiem)
+var _queue_cd := 0.0
 
 
 func _ready() -> void:
@@ -139,15 +141,37 @@ func _reveal(animate: bool) -> void:
 	while _shown < target:
 		var mi: MeshInstance3D = _nodes[_shown]
 		var info: Dictionary = stages[stage].blocks[_shown]
-		mi.material_override = Vox.mat(info.color)
 		if animate:
-			mi.position = info.pos + Vector3(0, 1.2, 0)
-			mi.scale = Vector3(0.2, 0.2, 0.2)
-			var tw := create_tween().set_parallel(true)
-			tw.tween_property(mi, "position", info.pos, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-			tw.tween_property(mi, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.chain().tween_callback(func(): block_placed.emit(info.pos))
+			_queue.append([mi, info])
+		else:
+			mi.material_override = Vox.mat(info.color)
 		_shown += 1
+
+
+# Klocki pojawiają się pojedynczo, w równym rytmie; każdy po wylądowaniu daje sygnał (dźwięk, pył).
+func _process(delta: float) -> void:
+	if _queue.is_empty():
+		return
+	_queue_cd -= delta
+	if _queue_cd > 0.0:
+		return
+	_queue_cd = clampf(0.16 - _queue.size() * 0.012, 0.06, 0.16)
+	var entry: Array = _queue.pop_front()
+	var mi: MeshInstance3D = entry[0]
+	var info: Dictionary = entry[1]
+	if not is_instance_valid(mi):
+		return
+	mi.material_override = Vox.mat(info.color)
+	mi.position = info.pos + Vector3(0, 1.0, 0)
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(mi, "position", info.pos, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(mi, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func():
+		block_placed.emit(info.pos)
+		var squash := create_tween()
+		mi.scale = Vector3(1.12, 0.85, 1.12)
+		squash.tween_property(mi, "scale", Vector3.ONE, 0.12))
 
 
 func _finish_stage() -> void:
