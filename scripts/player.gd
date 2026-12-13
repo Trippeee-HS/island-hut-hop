@@ -5,7 +5,7 @@ const Vox = preload("res://scripts/voxel.gd")
 # Kolor metalu narzędzi wg poziomu: kamień, miedź, żelazo, stal, kryształ
 const TOOL_COLORS := [Color(0.62, 0.62, 0.64), Color(0.80, 0.50, 0.28), Color(0.78, 0.78, 0.82), Color(0.55, 0.65, 0.85), Color(0.45, 0.95, 1.0)]
 # Zamach dla każdego narzędzia: kąt ręki w uderzeniu i w pełnym zamachu
-const SWING := {"axe": [-0.45, -2.6], "pickaxe": [-0.35, -2.8], "knife": [-0.8, -1.7]}
+const SWING := {"axe": [-0.45, -2.6], "pickaxe": [-0.35, -2.8], "knife": [-0.8, -1.7], "shovel": [-0.6, -2.0]}
 
 var working := false
 var swimming := false
@@ -60,7 +60,26 @@ func _ready() -> void:
 	_backpack = Vox.cube(Color(0.55, 0.40, 0.22), Vector3.ZERO)
 	_model.add_child(_backpack)
 	set_bag_level(0)
-	_apply_xray(self)
+
+
+var _xray_on := false
+
+
+# Żółty zarys widoczny przez przeszkody. Gra włącza go tylko wtedy, gdy postać
+# jest naprawdę zasłonięta (sprawdzanie geometrii w main.gd), więc odkryta
+# postać zawsze ma swoje normalne kolory.
+func set_xray(on: bool) -> void:
+	if on == _xray_on:
+		return
+	_xray_on = on
+	_set_overlay(self, Vox.xray_flat_mat() if on else null)
+
+
+func _set_overlay(node: Node, m: Material) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			child.material_overlay = m
+		_set_overlay(child, m)
 
 
 # Siekiera (drewno), kilof (kamień) i nóż (liście, wodorosty). Trzonek wzdłuż +Z od dłoni.
@@ -85,8 +104,12 @@ func _build_tools() -> void:
 	knife.add_child(Vox.cube(Color(0.25, 0.25, 0.28), Vector3(0, 0, 0.17), Vector3(0.12, 0.1, 0.03)))
 	var blade := Vox.cube(metal, Vector3(0, 0.01, 0.36), Vector3(0.03, 0.09, 0.36))
 	knife.add_child(blade)
-	_metal = [axe_head, pick_head, tip1, tip2, blade]
-	for pair in [["axe", axe], ["pickaxe", pick], ["knife", knife]]:
+	var shovel := Node3D.new()
+	shovel.add_child(Vox.cube(wood, Vector3(0, 0, 0.3), Vector3(0.07, 0.07, 0.7)))
+	var spade := Vox.cube(metal, Vector3(0, 0, 0.75), Vector3(0.24, 0.04, 0.26))
+	shovel.add_child(spade)
+	_metal = [axe_head, pick_head, tip1, tip2, blade, spade]
+	for pair in [["axe", axe], ["pickaxe", pick], ["knife", knife], ["shovel", shovel]]:
 		pair[1].position = Vector3(0, -0.45, 0.02)
 		pair[1].visible = false
 		_arm.add_child(pair[1])
@@ -101,12 +124,6 @@ func use_tool(kind: String) -> void:
 		_tools[k].visible = k == kind
 
 
-# Każdy klocek postaci dostaje nakładkę-sylwetkę widoczną przez przeszkody.
-func _apply_xray(node: Node) -> void:
-	for child in node.get_children():
-		if child is MeshInstance3D:
-			child.material_overlay = Vox.xray_mat()
-		_apply_xray(child)
 
 
 func set_bag_level(level: int) -> void:

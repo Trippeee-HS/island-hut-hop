@@ -3,7 +3,7 @@
 extends Node
 
 const NAMES := ["chop", "stone", "leaves", "pickup", "deliver", "place", "stage", "complete",
-	"upgrade", "splash", "swim", "click", "item_done", "fanfare"]
+	"upgrade", "splash", "swim", "click", "item_done", "fanfare", "saw", "dig"]
 const POOL := 8
 
 var sound_volume := 0.8   # 0..1

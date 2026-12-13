@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.08** (prototyp, Faza 0: pierwsza wyspa)
+**Aktualna wersja: 0.09** (prototyp: wyspy 1–2)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,22 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.09
+- **Wyspa 2: Zielona Dolina.** Po naprawie łodzi dotknij „Wypłyń!” i wybierz wyspę.
+  - Nowe surowce: glina (łopata), len (nóż), drzewa brzozy i świerki.
+  - Najpierw budujesz **warsztat stolarski** (Drewno 10, Kamień 6). Przy gotowym warsztacie postać sama robi **deski** z drewna (1 drewno → 1 deska).
+  - Potem **drewniany dom** w 4 etapach:
+    - Fundament: Kamień 10, Glina 8,
+    - Ściany: Deski 14, Drewno 6,
+    - Drzwi i okna: Deski 6, Len 8, Glina 4,
+    - Dach: Deski 10, Glina 8, Len 4.
+  - Po ukończeniu domu wprowadza się **Stolarz**. Od tej chwili warsztat robi deski 2× szybciej.
+- **Rejsy:** okno „Dokąd płyniemy?” z listą wysp. Na Plażę Rozbitka można wracać, a Wyspa 3 jest oznaczona „wkrótce”. Każda wyspa pamięta swój postęp.
+- **Górny pasek:** pokazuje surowce potrzebne na danej wyspie (na wyspie 2 w dwóch rzędach).
+- **Strzałka i GPS:** prowadzą do aktualnego celu, a gdy brakuje desek, do warsztatu.
+- **Poprawka:** żółty zarys postaci włącza się tylko wtedy, gdy postać faktycznie stoi za budowlą, koroną drzewa, skałą albo warsztatem. Na otwartej przestrzeni postać ma zawsze normalne kolory, niezależnie od telefonu.
+- **Dźwięki:** piła i kopanie.
 
 ### 0.08
 - Poprawka: postać nie ma już żółtych prześwitów na sobie. Żółty zarys pojawia się tylko wtedy, gdy postać jest naprawdę zasłonięta przez budynek albo drzewo.

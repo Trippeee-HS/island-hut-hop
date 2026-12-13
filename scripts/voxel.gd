@@ -80,6 +80,21 @@ static func xray_mat() -> ShaderMaterial:
 	return _xray
 
 
+static var _xray_flat: StandardMaterial3D
+
+
+# Płaski żółty zarys rysowany przez wszystko (bez testu głębi).
+static func xray_flat_mat() -> StandardMaterial3D:
+	if _xray_flat == null:
+		_xray_flat = StandardMaterial3D.new()
+		_xray_flat.albedo_color = Color(1.0, 0.85, 0.25, 0.6)
+		_xray_flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_xray_flat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_xray_flat.no_depth_test = true
+		_xray_flat.render_priority = 5
+	return _xray_flat
+
+
 static func box_mesh(size: Vector3) -> BoxMesh:
 	var key := str(size)
 	if not _meshes.has(key):

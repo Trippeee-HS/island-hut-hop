@@ -10,13 +10,15 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
 var stage := 0            # aktualny etap
 var delivered := {}       # ile dostarczono w aktualnym etapie
 var half_size := 2.5      # połowa szerokości podstawy (do kolizji)
+var half_ext := Vector2(2.5, 2.5)   # połowa wymiarów podstawy w X i Z
+var project := "shack"    # "shack" (wyspa 1) albo "house" (wyspa 2); ustawiane przed dodaniem do sceny
 
 var _label: Label3D
 var _nodes := []          # klocki aktualnego etapu (najpierw jako "duchy")
@@ -24,6 +26,7 @@ var _shown := 0
 var _queue := []          # klocki czekające na pojawienie się (po jednym, każdy z dźwiękiem)
 var _queue_cd := 0.0
 var _announce := false
+var built_top := 0.0      # wysokość najwyższego postawionego klocka (do sprawdzania zasłaniania postaci)
 
 
 func _ready() -> void:
@@ -36,10 +39,94 @@ func _ready() -> void:
 	_label.position = Vector3(0, 7.2, 0)
 	_label.visible = false   # cel pokazuje karta w interfejsie
 	add_child(_label)
-	_define_shack()
+	if project == "house":
+		_define_house()
+	else:
+		_define_shack()
 
 
 # ---------- Definicja szałasu ----------
+
+# ---------- Drewniany dom (wyspa 2): 7 x 5 klocków, dach dwuspadowy ----------
+
+func _define_house() -> void:
+	project_name = "Dom"
+	half_ext = Vector2(3.5, 2.5)
+	half_size = 3.5
+	var stone := Color(0.62, 0.62, 0.64)
+	var clay := Color(0.74, 0.46, 0.32)
+	var plank := Color(0.80, 0.60, 0.38)
+	var plank2 := Color(0.72, 0.53, 0.32)
+	var beam := Color(0.50, 0.33, 0.19)
+	var glass := Color(0.62, 0.84, 0.95)
+	var door := Color(0.42, 0.26, 0.14)
+	var tile := Color(0.70, 0.30, 0.22)
+	var tile2 := Color(0.60, 0.25, 0.19)
+
+	# Etap 1: fundament z kamienia i gliny
+	var found := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			var edge: bool = abs(x) == 3 or abs(z) == 2
+			found.append({"pos": Vector3(x, 0.5, z), "color": stone if edge else clay})
+	found.sort_custom(func(a, b): return a.pos.x + a.pos.z * 0.5 < b.pos.x + b.pos.z * 0.5)
+
+	# Otwory: drzwi z przodu, okna z przodu, z tyłu i po bokach (wypełniane w etapie 3)
+	var openings := {Vector3(0, 1.5, 2): door, Vector3(0, 2.5, 2): door,
+		Vector3(-2, 2.5, 2): glass, Vector3(2, 2.5, 2): glass,
+		Vector3(-2, 2.5, -2): glass, Vector3(2, 2.5, -2): glass,
+		Vector3(-3, 2.5, 0): glass, Vector3(3, 2.5, 0): glass}
+
+	# Etap 2: ściany z desek, belka na górze
+	var walls := []
+	for y in [1.5, 2.5, 3.5]:
+		for x in range(-3, 4):
+			for z in range(-2, 3):
+				if abs(x) != 3 and abs(z) != 2:
+					continue
+				var pos := Vector3(x, y, z)
+				if openings.has(pos):
+					continue
+				var corner: bool = abs(x) == 3 and abs(z) == 2
+				var c: Color = beam if corner or y == 3.5 else (plank if (x + z + int(y)) % 2 == 0 else plank2)
+				walls.append({"pos": pos, "color": c})
+	walls.sort_custom(func(a, b):
+		if a.pos.y != b.pos.y:
+			return a.pos.y < b.pos.y
+		return atan2(a.pos.z, a.pos.x) < atan2(b.pos.z, b.pos.x))
+
+	# Etap 3: drzwi, okna, zasłony z lnu (parapety) i komin
+	var details := []
+	for pos in openings:
+		details.append({"pos": pos, "color": openings[pos]})
+	details.sort_custom(func(a, b): return a.pos.x < b.pos.x)
+
+	# Etap 4: dach dwuspadowy z dachówek (glina) i szczyty z desek
+	var roof := []
+	for k in 4:
+		var y := 4.5 + k
+		var zs := [3 - k, -(3 - k)] if k < 3 else [0]
+		for z in zs:
+			for x in range(-4, 5):
+				roof.append({"pos": Vector3(x, y, z), "color": tile if (x + k) % 2 == 0 else tile2})
+	for k in 3:
+		for z in range(-(2 - k), 3 - k):
+			for x in [-3, 3]:
+				roof.append({"pos": Vector3(x, 4.5 + k, z), "color": plank2})
+	for y in [6.5, 7.5, 8.5]:
+		roof.append({"pos": Vector3(2, y, -1), "color": stone})
+	roof.sort_custom(func(a, b):
+		if a.pos.y != b.pos.y:
+			return a.pos.y < b.pos.y
+		return a.pos.x < b.pos.x)
+
+	stages = [
+		{"name": "Fundament", "cost": {"kamien": 10, "glina": 8}, "blocks": found},
+		{"name": "Ściany", "cost": {"deski": 14, "drewno": 6}, "blocks": walls},
+		{"name": "Drzwi i okna", "cost": {"deski": 6, "len": 8, "glina": 4}, "blocks": details},
+		{"name": "Dach", "cost": {"deski": 10, "glina": 8, "len": 4}, "blocks": roof},
+	]
+
 
 func _define_shack() -> void:
 	var plank := Color(0.78, 0.58, 0.36)
@@ -147,6 +234,7 @@ func _reveal(animate: bool) -> void:
 			_queue.append([mi, info])
 		else:
 			mi.material_override = Vox.mat(info.color)
+			built_top = maxf(built_top, info.pos.y + 0.5)
 		_shown += 1
 
 
@@ -169,6 +257,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(mi):
 		return
 	mi.material_override = Vox.mat(info.color)
+	built_top = maxf(built_top, info.pos.y + 0.5)
 	mi.position = info.pos + Vector3(0, 1.0, 0)
 	mi.scale = Vector3(0.3, 0.3, 0.3)
 	var tw := create_tween().set_parallel(true)
@@ -215,9 +304,11 @@ func restore(p_stage: int, p_delivered: Dictionary) -> void:
 			child.queue_free()
 	stage = clampi(p_stage, 0, stages.size())
 	delivered = p_delivered.duplicate()
+	built_top = 0.0
 	for i in range(stage):
 		for info in stages[i].blocks:
 			add_child(Vox.cube(info.color, info.pos))
+			built_top = maxf(built_top, info.pos.y + 0.5)
 	if not is_complete():
 		_spawn_ghosts()
 		_reveal(false)

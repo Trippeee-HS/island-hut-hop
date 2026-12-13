@@ -3,7 +3,7 @@
 extends CanvasLayer
 
 const Joystick = preload("res://scripts/joystick.gd")
-const ITEMS := ["drewno", "liscie", "kamien"]
+const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski"]
 
 var main: Node
 var joystick: Control
@@ -11,6 +11,7 @@ var ui: Control
 
 var _item_labels := {}
 var _item_bars := {}
+var _item_cells := {}
 var _goal_title: Label
 var _goal_rows := []
 var _goal_note: Label
@@ -55,6 +56,7 @@ func build(p_main: Node) -> void:
 	_build_menu()
 	_build_settings()
 	_build_confirm()
+	_build_voyage()
 	_build_fade()
 	_build_update_button()
 	joystick.blockers = [_upg_button, _sail_button, _upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_button] + _late_blockers
@@ -161,11 +163,19 @@ func _build_top() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	panel.add_child(row)
+	# siatka 3 kolumn: na wyspach z większą liczbą surowców robią się 2 rzędy
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 8)
+	row.add_child(grid)
 	for item in ITEMS:
 		var c := VBoxContainer.new()
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.add_theme_constant_override("separation", 4)
-		row.add_child(c)
+		grid.add_child(c)
+		_item_cells[item] = c
 		var l := _label(26)
 		c.add_child(l)
 		var b := _bar(12)
@@ -228,6 +238,49 @@ func _build_toast() -> void:
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.add_theme_color_override("font_color", Color(1, 0.95, 0.65))
 	_toast_panel.add_child(_toast)
+
+
+# ---------- Wybór celu rejsu ----------
+
+var _voyage_panel: PanelContainer
+var _voyage_list: VBoxContainer
+
+
+func _build_voyage() -> void:
+	_voyage_panel = _center_panel(600, 700)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	_voyage_panel.add_child(col)
+	var title := _label(40, "Dokąd płyniemy?")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	_voyage_list = VBoxContainer.new()
+	_voyage_list.add_theme_constant_override("separation", 14)
+	_voyage_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(_voyage_list)
+	col.add_child(_button("Zostań na wyspie", func():
+		_voyage_panel.visible = false
+		_sync_modal()))
+
+
+func show_voyage(options: Array) -> void:
+	for c in _voyage_list.get_children():
+		c.queue_free()
+	for o in options:
+		var text := "Wyspa %d · %s" % [o.id, o.name]
+		if o.hint != "":
+			text += "\n(%s)" % o.hint
+		var b := _button(text, func():
+			_voyage_panel.visible = false
+			_sync_modal()
+			main.sail_to(o.id), 100)
+		b.disabled = not o.enabled
+		if o.enabled:
+			b.add_theme_stylebox_override("normal", _box(Color(0.95, 0.62, 0.15), 16, 10))
+			b.add_theme_stylebox_override("hover", _box(Color(1.0, 0.70, 0.25), 16, 10))
+		_voyage_list.add_child(b)
+	_voyage_panel.visible = true
+	_sync_modal()
 
 
 # ---------- Duży napis po ukończeniu budowli ----------
@@ -471,7 +524,7 @@ func _build_dim() -> void:
 
 
 func _modal_panels() -> Array:
-	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel]
+	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel, _voyage_panel]
 
 
 func modal_open() -> bool:
@@ -858,6 +911,7 @@ func refresh() -> void:
 	var cap: int = main.item_capacity()
 	for item in ITEMS:
 		var n: int = main.inventory[item]
+		_item_cells[item].visible = main.cfg.items.has(item) or n > 0
 		_item_labels[item].text = "%s %d/%d" % [main.ITEM_NAMES[item], n, cap]
 		var ratio := float(n) / cap
 		_item_bars[item].value = ratio
