@@ -868,13 +868,15 @@ func _process(_delta: float) -> void:
 		var p: float = main.update_progress()
 		if p >= 0.0:
 			_update_bar.value = p
-			_update_text.text = "Pobieranie… %d%%" % int(p * 100)
+			var mb := _update_size / 1048576.0
+			_update_text.text = "Pobieranie… %d%%\n%s / %s" % [int(p * 100), _mb(mb * p), _mb(mb)] if _update_size > 0 \
+				else "Pobieranie… %d%%" % int(p * 100)
 
 
 func _build_update_button() -> void:
 	_update_button = _button("Nowa wersja", func(): _open_update_panel(), 70)
 	_update_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_update_button.offset_left = -330
+	_update_button.offset_left = -430
 	_update_button.offset_right = -24
 	_update_button.offset_top = -100
 	_update_button.offset_bottom = -30
@@ -910,9 +912,20 @@ func _build_update_button() -> void:
 	col.add_child(_update_later)
 
 
-func show_update(version: String) -> void:
+var _update_size := 0
+
+
+# Rozmiar w MB z przecinkiem, np. „45,1 MB”.
+func _mb(v: float) -> String:
+	return ("%.1f MB" % v).replace(".", ",")
+
+
+func show_update(version: String, size_bytes := 0) -> void:
+	_update_size = size_bytes
 	_update_title.text = "Nowa wersja %s" % version
 	_update_button.text = "Aktualizuj do %s" % version
+	if size_bytes > 0:
+		_update_button.text += " (%s)" % _mb(size_bytes / 1048576.0)
 	_update_button.visible = true
 	_set_update_state("idle")
 	show_toast("Dostępna nowa wersja %s!" % version)
@@ -943,7 +956,8 @@ func _set_update_state(state: String) -> void:
 	_update_go.disabled = state == "downloading"
 	match state:
 		"idle":
-			_update_text.text = "Gra pobierze nową wersję i otworzy instalator. Dotknij „Zaktualizuj”, gdy Android zapyta. Postęp gry zostanie zachowany."
+			_update_text.text = ("Rozmiar pobierania: %s\n\n" % _mb(_update_size / 1048576.0) if _update_size > 0 else "") + \
+				"Gra pobierze nową wersję i otworzy instalator. Dotknij „Zaktualizuj”, gdy Android zapyta. Postęp gry zostanie zachowany."
 			_update_go.text = "Aktualizuj"
 			_update_bar.value = 0.0
 		"downloading":

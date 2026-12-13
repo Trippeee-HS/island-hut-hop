@@ -53,6 +53,9 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 
 ## Historia wersji
 
+### 0.10 (w przygotowaniu)
+- Aktualizacja w grze pokazuje rozmiar pliku do pobrania: na przycisku („Aktualizuj do … (45,2 MB)”), w oknie aktualizacji i w trakcie pobierania („18,1 MB / 45,2 MB”).
+
 ### 0.09
 - **Wyspa 2: Zielona Dolina.** Po naprawie łodzi dotknij „Wypłyń!” i wybierz wyspę.
   - Nowe surowce: glina (łopata), len (nóż), drzewa brzozy i świerki.

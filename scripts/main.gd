@@ -1932,7 +1932,7 @@ func _check_for_update() -> void:
 					apk_url = str(a.get("browser_download_url", ""))
 					apk_size = int(a.get("size", 0))
 			_update_info = {"version": tag, "page": str(data.get("html_url", "")), "apk": apk_url, "size": apk_size}
-			hud.show_update(tag))
+			hud.show_update(tag, apk_size))
 	req.request(UPDATE_URL, ["User-Agent: IslandHutHop", "Accept: application/vnd.github+json"])
 
 
