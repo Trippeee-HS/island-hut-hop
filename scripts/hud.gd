@@ -1,0 +1,588 @@
+# Interfejs: górny pasek z plecakiem, karta celu, komunikaty, ulepszenia,
+# menu (zapis, nowa gra, wyjście), ustawienia i ekran podróży.
+extends CanvasLayer
+
+const Joystick = preload("res://scripts/joystick.gd")
+const ITEMS := ["drewno", "liscie", "kamien"]
+
+var main: Node
+var joystick: Control
+var ui: Control
+
+var _item_labels := {}
+var _item_bars := {}
+var _goal_title: Label
+var _goal_rows := []
+var _goal_note: Label
+var _toast_panel: PanelContainer
+var _toast: Label
+var _toast_tween: Tween
+var _upg_button: Button
+var _sail_button: Button
+var _upg_panel: PanelContainer
+var _upg_rows := {}
+var _menu_panel: PanelContainer
+var _settings_panel: PanelContainer
+var _confirm_panel: PanelContainer
+var _fps_buttons := {}
+var _sound_slider: HSlider
+var _music_slider: HSlider
+var _fade: ColorRect
+var _travel_title: Label
+var _travel_text: Label
+var _bar_styles := {}
+
+
+func build(p_main: Node) -> void:
+	main = p_main
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	ui = Control.new()
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.theme = _make_theme()
+	add_child(ui)
+
+	joystick = Joystick.new()
+	ui.add_child(joystick)
+
+	_build_top()
+	_build_toast()
+	_build_bottom()
+	_build_upgrades()
+	_build_menu()
+	_build_settings()
+	_build_confirm()
+	_build_fade()
+	_build_update_button()
+	joystick.blockers = [_upg_button, _sail_button, _upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_button] + _late_blockers
+
+
+# ---------- Wygląd ----------
+
+func _box(color: Color, radius := 18, margin := 16) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = margin + 4
+	sb.content_margin_right = margin + 4
+	sb.content_margin_top = margin
+	sb.content_margin_bottom = margin
+	return sb
+
+
+func _make_theme() -> Theme:
+	var th := Theme.new()
+	th.default_font_size = 28
+	var normal := _box(Color(0.20, 0.47, 0.80), 16, 10)
+	var hover := _box(Color(0.26, 0.55, 0.90), 16, 10)
+	var pressed := _box(Color(0.15, 0.36, 0.65), 16, 10)
+	var disabled := _box(Color(0.30, 0.32, 0.36, 0.9), 16, 10)
+	for state in [["normal", normal], ["hover", hover], ["pressed", pressed], ["disabled", disabled], ["focus", StyleBoxEmpty.new()]]:
+		th.set_stylebox(state[0], "Button", state[1])
+	th.set_color("font_color", "Button", Color.WHITE)
+	th.set_color("font_disabled_color", "Button", Color(0.75, 0.75, 0.78))
+	th.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.85))
+	th.set_constant("outline_size", "Label", 6)
+	th.set_stylebox("panel", "PanelContainer", _box(Color(0.08, 0.10, 0.16, 0.86)))
+	var slider_bg := _box(Color(0.25, 0.27, 0.33), 8, 0)
+	slider_bg.content_margin_top = 8
+	slider_bg.content_margin_bottom = 8
+	th.set_stylebox("slider", "HSlider", slider_bg)
+	th.set_stylebox("grabber_area", "HSlider", _box(Color(0.30, 0.65, 1.0), 8, 8))
+	th.set_stylebox("grabber_area_highlight", "HSlider", _box(Color(0.40, 0.72, 1.0), 8, 8))
+	th.set_stylebox("background", "ProgressBar", _box(Color(0, 0, 0, 0.45), 6, 0))
+	for k in ["ok", "warn", "full", "goal", "done"]:
+		var c: Color = {"ok": Color(0.35, 0.85, 0.40), "warn": Color(1.0, 0.78, 0.20), "full": Color(1.0, 0.35, 0.30),
+			"goal": Color(0.35, 0.70, 1.0), "done": Color(0.35, 0.85, 0.40)}[k]
+		_bar_styles[k] = _box(c, 6, 0)
+	return th
+
+
+func _label(size: int, text := "") -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _bar(height := 12) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(0, height)
+	b.max_value = 1.0
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+func _button(text: String, cb: Callable, height := 84) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, height)
+	b.pressed.connect(func():
+		main.sfx.play("click", 0.02)
+		cb.call())
+	return b
+
+
+func _center_panel(width: int, height: int) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.set_anchors_preset(Control.PRESET_CENTER)
+	p.offset_left = -width / 2
+	p.offset_right = width / 2
+	p.offset_top = -height / 2
+	p.offset_bottom = height / 2
+	p.add_theme_stylebox_override("panel", _box(Color(0.08, 0.10, 0.16, 0.95), 24, 24))
+	p.visible = false
+	ui.add_child(p)
+	return p
+
+
+# ---------- Górny pasek i karta celu ----------
+
+func _build_top() -> void:
+	var top := MarginContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	for side in ["left", "right", "top"]:
+		top.add_theme_constant_override("margin_" + side, 20)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(top)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(col)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	panel.add_child(row)
+	for item in ITEMS:
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override("separation", 4)
+		row.add_child(c)
+		var l := _label(26)
+		c.add_child(l)
+		var b := _bar(12)
+		c.add_child(b)
+		_item_labels[item] = l
+		_item_bars[item] = b
+	var menu_btn := _button("Menu", open_menu, 64)
+	menu_btn.custom_minimum_size = Vector2(110, 64)
+	menu_btn.add_theme_font_size_override("font_size", 24)
+	row.add_child(menu_btn)
+	joystick_blocker_late(menu_btn)
+
+	var goal := PanelContainer.new()
+	goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal.add_theme_stylebox_override("panel", _box(Color(0.08, 0.10, 0.16, 0.78), 18, 12))
+	col.add_child(goal)
+	var gcol := VBoxContainer.new()
+	gcol.add_theme_constant_override("separation", 6)
+	goal.add_child(gcol)
+	_goal_title = _label(28)
+	_goal_title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
+	gcol.add_child(_goal_title)
+	for i in 3:
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 14)
+		var l := _label(24)
+		l.custom_minimum_size = Vector2(230, 0)
+		var b := _bar(14)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(l)
+		r.add_child(b)
+		gcol.add_child(r)
+		_goal_rows.append({"row": r, "label": l, "bar": b})
+	_goal_note = _label(22)
+	_goal_note.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
+	_goal_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gcol.add_child(_goal_note)
+
+
+var _late_blockers := []
+func joystick_blocker_late(c: Control) -> void:
+	_late_blockers.append(c)
+
+
+func _build_toast() -> void:
+	_toast_panel = PanelContainer.new()
+	_toast_panel.add_theme_stylebox_override("panel", _box(Color(0.05, 0.07, 0.12, 0.85), 20, 14))
+	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast_panel.offset_left = -320
+	_toast_panel.offset_right = 320
+	_toast_panel.offset_top = -400
+	_toast_panel.offset_bottom = -280
+	_toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.modulate.a = 0.0
+	ui.add_child(_toast_panel)
+	_toast = _label(30)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast.add_theme_color_override("font_color", Color(1, 0.95, 0.65))
+	_toast_panel.add_child(_toast)
+
+
+func show_toast(text: String) -> void:
+	_toast.text = text
+	if _toast_tween and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_panel.modulate.a = 1.0
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(2.4)
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.5)
+
+
+func _build_bottom() -> void:
+	_upg_button = _button("Ulepszenia", toggle_upgrades, 86)
+	_upg_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_upg_button.offset_left = 24
+	_upg_button.offset_right = 284
+	_upg_button.offset_top = -112
+	_upg_button.offset_bottom = -26
+	ui.add_child(_upg_button)
+
+	_sail_button = _button("Wypłyń!", func(): main.start_voyage(), 100)
+	_sail_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_sail_button.offset_left = -150
+	_sail_button.offset_right = 150
+	_sail_button.offset_top = -250
+	_sail_button.offset_bottom = -150
+	_sail_button.add_theme_font_size_override("font_size", 38)
+	_sail_button.add_theme_stylebox_override("normal", _box(Color(0.95, 0.62, 0.15), 20, 10))
+	_sail_button.add_theme_stylebox_override("hover", _box(Color(1.0, 0.70, 0.25), 20, 10))
+	_sail_button.visible = false
+	ui.add_child(_sail_button)
+
+
+func set_sail_visible(v: bool) -> void:
+	_sail_button.visible = v
+
+
+# ---------- Ulepszenia ----------
+
+func _build_upgrades() -> void:
+	_upg_panel = _center_panel(660, 880)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	_upg_panel.add_child(col)
+	var title := _label(38, "Ulepszenia postaci")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	for u in main.UPGRADES:
+		col.add_child(HSeparator.new())
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		col.add_child(row)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		var name_l := _label(28)
+		var effect_l := _label(22)
+		var cost_l := _label(22)
+		effect_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cost_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(name_l)
+		info.add_child(effect_l)
+		info.add_child(cost_l)
+		var btn := _button("Ulepsz", main.buy_upgrade.bind(u.id), 80)
+		btn.custom_minimum_size = Vector2(150, 80)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(btn)
+		_upg_rows[u.id] = {"name": name_l, "effect": effect_l, "cost": cost_l, "button": btn}
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+	col.add_child(_button("Zamknij", toggle_upgrades))
+
+
+func toggle_upgrades() -> void:
+	_upg_panel.visible = not _upg_panel.visible
+	_update_input_lock()
+	refresh()
+
+
+# ---------- Menu, ustawienia, potwierdzenie ----------
+
+func _build_menu() -> void:
+	_menu_panel = _center_panel(560, 760)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	_menu_panel.add_child(col)
+	var title := _label(42, "Menu")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	col.add_child(_button("Wróć do gry", close_menu))
+	col.add_child(_button("Ustawienia", func(): _show_only(_settings_panel)))
+	col.add_child(_button("Zapisz grę", func():
+		main.save_game()
+		show_toast("Gra zapisana")))
+	var new_game := _button("Nowa gra", func(): _show_only(_confirm_panel))
+	new_game.add_theme_stylebox_override("normal", _box(Color(0.70, 0.30, 0.25), 16, 10))
+	new_game.add_theme_stylebox_override("hover", _box(Color(0.80, 0.36, 0.30), 16, 10))
+	col.add_child(new_game)
+	col.add_child(_button("Wyjdź z gry", func(): main.quit_game()))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+	var ver := _label(22, "Island Hut Hop · wersja " + main.GAME_VERSION)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ver.modulate.a = 0.7
+	col.add_child(ver)
+
+
+func _build_settings() -> void:
+	_settings_panel = _center_panel(600, 760)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 18)
+	_settings_panel.add_child(col)
+	var title := _label(42, "Ustawienia")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+
+	col.add_child(_label(28, "Głośność dźwięków"))
+	_sound_slider = _slider(main.settings.sound)
+	_sound_slider.value_changed.connect(func(v):
+		main.settings.sound = v
+		main.apply_settings()
+		main.sfx.play("pickup", 0.0))
+	col.add_child(_sound_slider)
+
+	col.add_child(_label(28, "Głośność muzyki"))
+	_music_slider = _slider(main.settings.music)
+	_music_slider.value_changed.connect(func(v):
+		main.settings.music = v
+		main.apply_settings())
+	col.add_child(_music_slider)
+
+	col.add_child(_label(28, "Klatki na sekundę"))
+	var fps_row := HBoxContainer.new()
+	fps_row.add_theme_constant_override("separation", 16)
+	col.add_child(fps_row)
+	for fps in [30, 60]:
+		var b := _button("%d FPS" % fps, func():
+			main.settings.fps = fps
+			main.apply_settings()
+			_refresh_fps_buttons())
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fps_row.add_child(b)
+		_fps_buttons[fps] = b
+	var hint := _label(20, "30 FPS oszczędza baterię, 60 FPS jest płynniejsze.")
+	hint.modulate.a = 0.75
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(hint)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+	col.add_child(_button("Wróć", func():
+		main.save_settings()
+		_show_only(_menu_panel)))
+	_refresh_fps_buttons()
+
+
+func _slider(value: float) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = value
+	s.custom_minimum_size = Vector2(0, 56)
+	return s
+
+
+func _refresh_fps_buttons() -> void:
+	for fps in _fps_buttons:
+		var on: bool = int(main.settings.fps) == fps
+		_fps_buttons[fps].add_theme_stylebox_override("normal", _box(Color(0.25, 0.70, 0.35) if on else Color(0.20, 0.47, 0.80), 16, 10))
+		_fps_buttons[fps].text = ("✓ " if on else "") + "%d FPS" % fps
+
+
+func _build_confirm() -> void:
+	_confirm_panel = _center_panel(600, 460)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 18)
+	_confirm_panel.add_child(col)
+	var title := _label(36, "Nowa gra")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var text := _label(26, "Na pewno chcesz zacząć od nowa? Cały postęp zniknie. Ustawienia zostaną.")
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(text)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+	var yes := _button("Tak, zacznij od nowa", func(): main.new_game())
+	yes.add_theme_stylebox_override("normal", _box(Color(0.70, 0.30, 0.25), 16, 10))
+	col.add_child(yes)
+	col.add_child(_button("Anuluj", func(): _show_only(_menu_panel)))
+
+
+func open_menu() -> void:
+	if _upg_panel.visible:
+		_upg_panel.visible = false
+	_show_only(_menu_panel)
+
+
+func close_menu() -> void:
+	_show_only(null)
+
+
+func _show_only(panel: Control) -> void:
+	for p in [_menu_panel, _settings_panel, _confirm_panel]:
+		p.visible = p == panel
+	if panel == _settings_panel:
+		_sound_slider.set_value_no_signal(main.settings.sound)
+		_music_slider.set_value_no_signal(main.settings.music)
+		_refresh_fps_buttons()
+	get_tree().paused = panel != null
+	if panel != null:
+		_toast_panel.modulate.a = 0.0
+	_update_input_lock()
+
+
+func menu_open() -> bool:
+	return _menu_panel.visible or _settings_panel.visible or _confirm_panel.visible
+
+
+func _update_input_lock() -> void:
+	joystick.enabled = not (menu_open() or _upg_panel.visible or _fade.visible)
+	for c in _late_blockers:
+		if not joystick.blockers.has(c):
+			joystick.blockers.append(c)
+
+
+# ---------- Nowa wersja ----------
+
+var _update_button: Button
+var _update_url := ""
+
+
+func _build_update_button() -> void:
+	_update_button = _button("Nowa wersja", func(): OS.shell_open(_update_url), 70)
+	_update_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_update_button.offset_left = -330
+	_update_button.offset_right = -24
+	_update_button.offset_top = -100
+	_update_button.offset_bottom = -30
+	_update_button.add_theme_font_size_override("font_size", 24)
+	_update_button.add_theme_stylebox_override("normal", _box(Color(0.25, 0.70, 0.35), 16, 10))
+	_update_button.visible = false
+	ui.add_child(_update_button)
+
+
+func show_update(version: String, url: String) -> void:
+	_update_url = url
+	_update_button.text = "Pobierz wersję %s" % version
+	_update_button.visible = url != ""
+	show_toast("Dostępna nowa wersja %s!" % version)
+
+
+# ---------- Podróż ----------
+
+func _build_fade() -> void:
+	_fade = ColorRect.new()
+	_fade.color = Color(0.03, 0.12, 0.25)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.modulate.a = 0.0
+	_fade.visible = false
+	ui.add_child(_fade)
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 24)
+	_fade.add_child(col)
+	_travel_title = _label(46)
+	_travel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_travel_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	col.add_child(_travel_title)
+	_travel_text = _label(28)
+	_travel_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_travel_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_travel_text.custom_minimum_size = Vector2(600, 0)
+	_travel_text.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(_travel_text)
+
+
+func fade_to(alpha: float, duration: float, title := "", text := "") -> Tween:
+	_travel_title.text = title
+	_travel_text.text = text
+	_fade.visible = true
+	_update_input_lock()
+	var tw := create_tween()
+	tw.tween_property(_fade, "modulate:a", alpha, duration)
+	if alpha <= 0.0:
+		tw.tween_callback(func():
+			_fade.visible = false
+			_update_input_lock())
+	return tw
+
+
+# ---------- Odświeżanie ----------
+
+func refresh() -> void:
+	var cap: int = main.item_capacity()
+	for item in ITEMS:
+		var n: int = main.inventory[item]
+		_item_labels[item].text = "%s %d/%d" % [main.ITEM_NAMES[item], n, cap]
+		var ratio := float(n) / cap
+		_item_bars[item].value = ratio
+		var style := "ok" if ratio < 0.7 else ("warn" if ratio < 1.0 else "full")
+		_item_bars[item].add_theme_stylebox_override("fill", _bar_styles[style])
+		_item_labels[item].add_theme_color_override("font_color", Color(1, 0.55, 0.5) if ratio >= 1.0 else Color.WHITE)
+
+	var site = main.site
+	if site.is_complete():
+		_goal_title.text = "Szałas gotowy!"
+		for r in _goal_rows:
+			r.row.visible = false
+		_goal_note.text = "Łódź naprawiona. Idź na pomost i wypłyń na kolejną wyspę." if main.boat_repaired \
+			else "Naprawiam łódź..."
+	else:
+		var st: Dictionary = site.stages[site.stage]
+		_goal_title.text = "%s · etap %d/%d: %s" % [site.project_name, site.stage + 1, site.stages.size(), st.name]
+		var items: Array = st.cost.keys()
+		for i in _goal_rows.size():
+			var r: Dictionary = _goal_rows[i]
+			r.row.visible = i < items.size()
+			if i < items.size():
+				var item: String = items[i]
+				var need: int = st.cost[item]
+				var have: int = int(site.delivered.get(item, 0))
+				r.label.text = "%s %d/%d" % [main.ITEM_NAMES[item], have, need]
+				r.bar.value = float(have) / need
+				r.bar.add_theme_stylebox_override("fill", _bar_styles["done" if have >= need else "goal"])
+		_goal_note.text = "Zbieraj surowce i zanieś je na plac budowy."
+
+	var can_buy := _refresh_upgrades()
+	_upg_button.text = "Ulepszenia (!)" if can_buy else "Ulepszenia"
+	_upg_button.add_theme_color_override("font_color", Color(1, 0.92, 0.35) if can_buy else Color.WHITE)
+
+
+func _refresh_upgrades() -> bool:
+	var any_affordable := false
+	for u in main.UPGRADES:
+		var r: Dictionary = _upg_rows[u.id]
+		var lvl: int = main.levels[u.id]
+		var max_lvl: int = u.values.size() - 1
+		r.name.text = "%s · poziom %d/%d" % [u.name, lvl + 1, max_lvl + 1]
+		if lvl >= max_lvl:
+			r.effect.text = "%s: %s (maks.)" % [u.stat, main.fmt_value(u, u.values[lvl])]
+			r.cost.text = ""
+			r.button.disabled = true
+			r.button.text = "Maks."
+			continue
+		var cost: Dictionary = u.costs[lvl]
+		var ok: bool = main.can_afford(cost)
+		any_affordable = any_affordable or ok
+		r.effect.text = "%s: %s → %s" % [u.stat, main.fmt_value(u, u.values[lvl]), main.fmt_value(u, u.values[lvl + 1])]
+		r.cost.text = "Koszt: " + main.cost_text(cost)
+		r.cost.add_theme_color_override("font_color", Color(0.6, 1, 0.6) if ok else Color(1, 0.6, 0.55))
+		r.button.disabled = not ok
+		r.button.text = "Ulepsz"
+	return any_affordable

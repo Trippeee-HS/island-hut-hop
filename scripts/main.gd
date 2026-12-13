@@ -1,0 +1,965 @@
+# Island Hut Hop - prototyp (Faza 0): Plaża Rozbitka, szałas i łódź.
+# Ten skrypt buduje scenę z kodu i prowadzi pętlę gry.
+extends Node3D
+
+const Vox = preload("res://scripts/voxel.gd")
+const ResourceNode = preload("res://scripts/resource_node.gd")
+const BuildSite = preload("res://scripts/build_site.gd")
+const Player = preload("res://scripts/player.gd")
+const Hud = preload("res://scripts/hud.gd")
+const Sfx = preload("res://scripts/sfx.gd")
+
+const GAME_VERSION := "0.03"
+const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
+const ISLAND_R := 11.0
+const DELIVER_INTERVAL := 0.32    # co ile sekund postać wkłada surowiec na budowę
+const SWIM_Y := -0.85
+const SWIM_SPEED_FACTOR := 0.6
+const REACH := 1.5
+const SITE_POS := Vector3(0, 0, -3)
+const CAMERA_OFFSET := Vector3(0, 13, 9.5)
+const SAVE_PATH := "user://save.json"
+const SETTINGS_PATH := "user://settings.json"
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień"}
+const ITEM_NAMES_LOWER := {"drewno": "drewno", "liscie": "liście", "kamien": "kamień"}
+const ITEM_COLORS := {"drewno": Color(0.55, 0.36, 0.20), "liscie": Color(0.30, 0.62, 0.25), "kamien": Color(0.6, 0.6, 0.62)}
+const HIT_SOUNDS := {"drewno": "chop", "liscie": "leaves", "kamien": "stone"}
+
+# Ulepszenia: wartości na kolejnych poziomach i koszt przejścia na następny.
+# Plecak ma osobny limit na każdy surowiec, więc drewno nie zablokuje miejsca na kamień.
+const UPGRADES := [
+	{"id": "plecak", "name": "Plecak", "stat": "Miejsce na każdy surowiec", "unit": " szt.",
+		"values": [12, 16, 22, 28, 35],
+		"costs": [{"drewno": 8, "liscie": 6}, {"drewno": 12, "liscie": 10, "kamien": 6},
+			{"drewno": 16, "liscie": 14, "kamien": 12}, {"drewno": 22, "liscie": 18, "kamien": 16}]},
+	{"id": "narzedzia", "name": "Narzędzia", "stat": "Uderzenie co", "unit": " s",
+		"values": [0.45, 0.37, 0.30, 0.25, 0.20],
+		"costs": [{"kamien": 6, "drewno": 4}, {"kamien": 10, "drewno": 8},
+			{"kamien": 14, "drewno": 12}, {"kamien": 18, "drewno": 16}]},
+	{"id": "buty", "name": "Buty", "stat": "Prędkość", "unit": "",
+		"values": [5.0, 5.6, 6.2, 6.8, 7.4],
+		"costs": [{"liscie": 6, "drewno": 3}, {"liscie": 10, "drewno": 6},
+			{"liscie": 12, "kamien": 6}, {"liscie": 16, "kamien": 10}]},
+	{"id": "pletwy", "name": "Płetwy", "stat": "Zasięg pływania", "unit": " m",
+		"values": [3.0, 5.0, 7.0],
+		"costs": [{"liscie": 8, "drewno": 6}, {"liscie": 12, "drewno": 10, "kamien": 6}]},
+]
+
+const WATER_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_never, specular_schlick_ggx;
+uniform sampler2D depth_tex : hint_depth_texture, filter_linear, repeat_disable;
+uniform bool gl_compat = false;
+uniform float island_r = 11.0;
+uniform vec3 shallow : source_color = vec3(0.28, 0.86, 0.86);
+uniform vec3 deep : source_color = vec3(0.04, 0.33, 0.68);
+varying vec3 wpos;
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX.y += sin(w.x * 0.55 + TIME * 1.3) * 0.06 + sin(w.z * 0.8 - TIME * 1.6) * 0.05;
+	wpos = w;
+}
+void fragment() {
+	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	vec3 ndc = gl_compat ? vec3(SCREEN_UV, d) * 2.0 - 1.0 : vec3(SCREEN_UV * 2.0 - 1.0, d);
+	vec4 v = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	v.xyz /= v.w;
+	float thick = clamp(VERTEX.z - v.z, 0.0, 50.0);
+	float dist = length(wpos.xz);
+	float near_island = clamp(1.0 - (dist - island_r) / 9.0, 0.0, 1.0);
+	vec3 col = mix(deep, shallow, max(near_island * 0.75, exp(-thick * 0.7)));
+	float ripples = sin(wpos.x * 2.1 + TIME * 1.7) * sin(wpos.z * 1.7 - TIME * 1.3);
+	col += vec3(0.05) * smoothstep(0.6, 1.0, ripples);
+	float foam = smoothstep(0.55, 0.0, thick) * (0.65 + 0.35 * sin(TIME * 2.5 + dist * 4.0));
+	ALBEDO = mix(col, vec3(1.0), clamp(foam, 0.0, 1.0));
+	ALPHA = mix(0.86, 0.97, foam);
+	ROUGHNESS = 0.12;
+	SPECULAR = 0.6;
+}
+"""
+
+var inventory := {"drewno": 0, "liscie": 0, "kamien": 0}
+var levels := {"plecak": 0, "narzedzia": 0, "buty": 0, "pletwy": 0}
+var settings := {"sound": 0.8, "music": 0.5, "fps": 60}
+var boat_repaired := false
+var player: Node3D
+var camera: Camera3D
+var hud: CanvasLayer
+var joystick: Control
+var site: Node3D
+var sfx: Node
+var resources := []
+
+var _land := {}
+var _sand := {}
+var _pier_cells := {}
+var _pier_dir := Vector2(0.55, 0.83)
+var _pier_end := Vector3.ZERO
+var _boat: Node3D
+var _boat_home := Vector3.ZERO
+var _arrow: Node3D
+var _traveling := false
+var _rng := RandomNumberGenerator.new()
+var _t := 0.0
+var _action_cd := 0.0
+var _deliver_cd := 0.0
+var _save_cd := 0.0
+var _dirty := false
+var _warned := ""
+var _far_warn_cd := 0.0
+var _boat_warned := false
+var _was_in_water := false
+var _swim_sound_cd := 0.0
+var _place_sound_cd := 0.0
+var _shake := 0.0
+
+
+func _ready() -> void:
+	_load_settings()
+	sfx = Sfx.new()
+	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(sfx)
+	apply_settings()
+
+	_rng.seed = 2026
+	_make_environment()
+	_make_island()
+	_make_pier()
+	_make_water()
+	site = BuildSite.new()
+	site.position = SITE_POS
+	add_child(site)
+	site.stage_completed.connect(_on_stage_completed)
+	site.project_completed.connect(_on_project_completed)
+	site.block_placed.connect(_on_block_placed)
+
+	player = Player.new()
+	player.position = Vector3(0, 0, 4)
+	player.rotation.y = PI
+	add_child(player)
+
+	camera = Camera3D.new()
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.fov = 58
+	add_child(camera)
+	camera.position = player.position + CAMERA_OFFSET
+	camera.look_at(player.position + Vector3(0, 1, 0))
+
+	_make_resources()
+	for r in resources:
+		r.init_bar(camera.global_transform.basis)
+	_make_decor()
+	_make_arrow()
+
+	hud = Hud.new()
+	add_child(hud)
+	hud.build(self)
+	joystick = hud.joystick
+
+	_load_game()
+	_apply_upgrades()
+	_set_boat(boat_repaired)
+	hud.refresh()
+	if not site.is_complete():
+		hud.show_toast("Zbieraj surowce i zbuduj szałas!")
+	_check_for_update()
+
+
+# ---------- Świat ----------
+
+func _make_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.05, 0.36, 0.68)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(1, 1, 1)
+	env.ambient_light_energy = 0.4
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -35, 0)
+	sun.light_energy = 0.95
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _make_island() -> void:
+	var cells := []
+	for x in range(-14, 15):
+		for z in range(-14, 15):
+			var d := Vector2(x, z).length() + _rng.randf_range(-0.7, 0.7)
+			if d > ISLAND_R:
+				continue
+			var grass := d < ISLAND_R - 2.6
+			var top: Color
+			var side: Color
+			if grass:
+				top = Color(0.42, 0.72, 0.30) if _rng.randf() < 0.7 else Color(0.37, 0.66, 0.27)
+				side = Color(0.55, 0.42, 0.28)
+			else:
+				top = Color(0.94, 0.86, 0.60) if _rng.randf() < 0.7 else Color(0.89, 0.80, 0.53)
+				side = Color(0.82, 0.72, 0.48)
+			cells.append([Vector3(x, -0.5, z), top])
+			cells.append([Vector3(x, -1.5, z), side])
+			_land[Vector2i(x, z)] = true
+			if not grass:
+				_sand[Vector2i(x, z)] = true
+	_add_multimesh(cells.map(func(c): return [Transform3D(Basis(), c[0]), c[1]]), true)
+
+
+# Wiele klocków jednym wywołaniem rysowania (szybko na telefonie).
+func _add_multimesh(items: Array, shadows: bool) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = items.size()
+	for i in items.size():
+		mm.set_instance_transform(i, items[i][0])
+		mm.set_instance_color(i, items[i][1])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.95
+	mmi.material_override = m
+	if not shadows:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+func _make_water() -> void:
+	var water := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(90, 90)
+	pm.subdivide_width = 90
+	pm.subdivide_depth = 90
+	water.mesh = pm
+	var sh := Shader.new()
+	sh.code = WATER_SHADER
+	var wm := ShaderMaterial.new()
+	wm.shader = sh
+	wm.set_shader_parameter("gl_compat", RenderingServer.get_rendering_device() == null)
+	wm.set_shader_parameter("island_r", ISLAND_R)
+	water.material_override = wm
+	water.position.y = -0.75
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+
+# Pomost na brzegu i łódź, którą naprawia się po ukończeniu szałasu.
+func _make_pier() -> void:
+	_pier_dir = _pier_dir.normalized()
+	var last := Vector2.ZERO
+	for i in range(0, 30):
+		var c := (_pier_dir * i).round()
+		if _land.has(Vector2i(c)):
+			last = _pier_dir * i
+	var pier := Node3D.new()
+	pier.position = Vector3(last.x, 0, last.y)
+	pier.rotation.y = atan2(_pier_dir.x, _pier_dir.y)
+	add_child(pier)
+	var plank := Color(0.62, 0.44, 0.26)
+	var plank2 := Color(0.54, 0.37, 0.21)
+	for i in range(0, 10):
+		pier.add_child(Vox.cube(plank if i % 2 == 0 else plank2, Vector3(0, -0.12, 0.25 + i * 0.5), Vector3(1.4, 0.2, 0.46)))
+	for z in [1.5, 3.0, 4.6]:
+		for x in [-0.62, 0.62]:
+			pier.add_child(Vox.cube(Color(0.40, 0.27, 0.15), Vector3(x, -0.6, z), Vector3(0.22, 1.2, 0.22)))
+	for i in range(1, 6):
+		var p := last + _pier_dir * i
+		for off in [Vector2.ZERO, Vector2(_pier_dir.y, -_pier_dir.x) * 0.45, Vector2(-_pier_dir.y, _pier_dir.x) * 0.45]:
+			var cell := Vector2i((p + off).round())
+			if not _land.has(cell):
+				_pier_cells[cell] = true
+	for cell in _pier_cells:
+		_land[cell] = true
+	_pier_end = pier.to_global(Vector3(0, 0, 4.4))
+	_boat_home = pier.to_global(Vector3(1.75, -0.62, 4.0))
+	_boat = Node3D.new()
+	_boat.position = _boat_home
+	_boat.rotation.y = pier.rotation.y
+	add_child(_boat)
+
+
+func _set_boat(repaired: bool) -> void:
+	for c in _boat.get_children():
+		c.queue_free()
+	var model := Node3D.new()
+	_boat.add_child(model)
+	var hull := Color(0.50, 0.32, 0.18)
+	var hull2 := Color(0.60, 0.40, 0.22)
+	model.add_child(Vox.cube(hull, Vector3(0, 0, 0), Vector3(1.2, 0.3, 2.6)))
+	model.add_child(Vox.cube(hull2, Vector3(0.65, 0.3, 0), Vector3(0.2, 0.5, 2.6)))
+	model.add_child(Vox.cube(hull, Vector3(0, 0.3, -1.35), Vector3(1.3, 0.5, 0.2)))
+	if repaired:
+		model.add_child(Vox.cube(hull2, Vector3(-0.65, 0.3, 0), Vector3(0.2, 0.5, 2.6)))
+		model.add_child(Vox.cube(hull, Vector3(0, 0.3, 1.4), Vector3(1.0, 0.5, 0.3)))
+		model.add_child(Vox.cube(hull2, Vector3(0, 0.35, -0.4), Vector3(1.1, 0.1, 0.35)))
+		model.add_child(Vox.cube(Color(0.45, 0.30, 0.16), Vector3(0, 1.4, 0.3), Vector3(0.14, 2.4, 0.14)))
+		model.add_child(Vox.cube(Color(0.97, 0.95, 0.88), Vector3(0.08, 1.55, -0.25), Vector3(0.04, 1.6, 1.0)))
+		model.add_child(Vox.cube(Color(0.9, 0.25, 0.2), Vector3(0, 2.7, 0.45), Vector3(0.04, 0.2, 0.35)))
+	else:
+		model.add_child(Vox.cube(hull2, Vector3(-0.65, 0.25, -0.7), Vector3(0.2, 0.4, 1.1)))
+		model.rotation.z = 0.22
+		model.position.y = -0.18
+		for p in [Vector3(-1.6, 0.05, 0.8), Vector3(-1.1, 0.05, -1.7)]:
+			var plank := Vox.cube(hull2, p, Vector3(0.25, 0.12, 0.9))
+			plank.rotation.y = _rng.randf_range(-1, 1)
+			_boat.add_child(plank)
+
+
+func _make_resources() -> void:
+	var taken := [Vector2(SITE_POS.x, SITE_POS.z), Vector2(0, 4)]
+	for i in range(-3, 1):
+		taken.append(Vector2(_pier_end.x, _pier_end.z) - _pier_dir * (5 + i))
+	var plan := [["tree", 11], ["rock", 7], ["bush", 6]]
+	for entry in plan:
+		var placed := 0
+		var tries := 0
+		while placed < entry[1] and tries < 500:
+			tries += 1
+			var p := Vector2(_rng.randf_range(-ISLAND_R, ISLAND_R), _rng.randf_range(-ISLAND_R, ISLAND_R)).round()
+			if p.length() > ISLAND_R - 1.8 or not _land.has(Vector2i(p)) or _pier_cells.has(Vector2i(p)):
+				continue
+			if absf(p.x - SITE_POS.x) < 5 and absf(p.y - SITE_POS.z) < 5:
+				continue
+			var ok := true
+			for q in taken:
+				if p.distance_to(q) < 2.3:
+					ok = false
+					break
+			if not ok:
+				continue
+			taken.append(p)
+			placed += 1
+			_spawn_resource(entry[0], Vector3(p.x, 0, p.y))
+
+
+func _spawn_resource(kind: String, pos: Vector3) -> void:
+	var node := ResourceNode.new()
+	var visual := Node3D.new()
+	var on_sand := _sand.has(Vector2i(roundi(pos.x), roundi(pos.z)))
+	match kind:
+		"tree":
+			if on_sand:
+				_build_palm(visual)
+				node.setup("drewno", 4, visual, 0.6, Color(0.62, 0.48, 0.30), 1.3)
+			else:
+				_build_oak(visual)
+				node.setup("drewno", 4, visual, 0.7, Color(0.50, 0.33, 0.19), 1.3)
+		"rock":
+			var g1 := Color(0.58, 0.58, 0.60)
+			var g2 := Color(0.48, 0.48, 0.52)
+			visual.add_child(Vox.cube(g1, Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.0)))
+			visual.add_child(Vox.cube(g2, Vector3(0.35, 1.05, 0.1), Vector3(0.7, 0.5, 0.7)))
+			visual.add_child(Vox.cube(g2, Vector3(-0.55, 0.25, 0.35), Vector3(0.5, 0.5, 0.5)))
+			node.setup("kamien", 4, visual, 0.8, Color(0.5, 0.5, 0.53), 1.9)
+		"bush":
+			var b1 := Color(0.22, 0.52, 0.22)
+			visual.add_child(Vox.cube(b1, Vector3(0, 0.4, 0), Vector3(1.1, 0.8, 1.1)))
+			visual.add_child(Vox.cube(b1.lightened(0.15), Vector3(0.1, 0.95, -0.1), Vector3(0.7, 0.5, 0.7)))
+			for berry in [Vector3(0.45, 0.6, 0.45), Vector3(-0.4, 0.75, 0.3), Vector3(0.2, 1.15, 0.2)]:
+				visual.add_child(Vox.cube(Color(0.85, 0.2, 0.25), berry, Vector3(0.18, 0.18, 0.18)))
+			node.setup("liscie", 3, visual, 0.7, Color(0.35, 0.28, 0.16), 1.7)
+	node.position = pos
+	node.rotation.y = _rng.randf_range(0, TAU)
+	add_child(node)
+	resources.append(node)
+
+
+func _build_oak(visual: Node3D) -> void:
+	var trunk := Color(0.50, 0.33, 0.19)
+	for y in 3:
+		visual.add_child(Vox.cube(trunk, Vector3(0, 0.5 + y, 0), Vector3(0.6, 1, 0.6)))
+	var leaf := Color(0.28, 0.60, 0.25, 0.8)
+	var leaf2 := Color(0.33, 0.68, 0.28, 0.8)
+	for off in [Vector3(0, 3.3, 0), Vector3(0.9, 3.0, 0), Vector3(-0.9, 3.0, 0), Vector3(0, 3.0, 0.9), Vector3(0, 3.0, -0.9), Vector3(0, 4.1, 0)]:
+		visual.add_child(Vox.cube(leaf if off.y > 3.2 else leaf2, off, Vector3(1.1, 0.9, 1.1)))
+
+
+func _build_palm(visual: Node3D) -> void:
+	var trunk := Color(0.66, 0.52, 0.33)
+	var trunk2 := Color(0.58, 0.45, 0.28)
+	for i in 5:
+		visual.add_child(Vox.cube(trunk if i % 2 == 0 else trunk2, Vector3(0.09 * i * i * 0.5, 0.4 + 0.8 * i, 0), Vector3(0.42, 0.8, 0.42)))
+	var top := Vector3(0.72, 4.0, 0)
+	var frond := Color(0.30, 0.66, 0.26, 0.82)
+	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		visual.add_child(Vox.cube(frond, top + d * 0.75 + Vector3(0, 0.05, 0), Vector3(0.5, 0.18, 0.5) + d.abs() * 0.7))
+		visual.add_child(Vox.cube(frond, top + d * 1.45 - Vector3(0, 0.3, 0), Vector3(0.4, 0.18, 0.4) + d.abs() * 0.3))
+	visual.add_child(Vox.cube(frond, top + Vector3(0, 0.25, 0), Vector3(0.7, 0.3, 0.7)))
+	for c in [Vector3(0.22, -0.3, 0.18), Vector3(-0.2, -0.32, -0.1)]:
+		visual.add_child(Vox.cube(Color(0.40, 0.27, 0.14), top + c, Vector3(0.24, 0.24, 0.24)))
+
+
+# Drobne detale: kępki trawy, kwiaty, grzyby, muszle, rozgwiazdy, kamyki, wyrzucone drewno.
+func _make_decor() -> void:
+	var items := []
+	var flowers := [Color(1.0, 0.85, 0.2), Color(1, 1, 1), Color(1.0, 0.55, 0.75), Color(0.7, 0.5, 1.0), Color(1.0, 0.35, 0.3)]
+	for cell in _land.keys():
+		if _pier_cells.has(cell):
+			continue
+		var p := Vector3(cell.x, 0, cell.y)
+		if absf(p.x - SITE_POS.x) < 3.4 and absf(p.z - SITE_POS.z) < 3.4:
+			continue
+		if _near_resource(p, 1.0):
+			continue
+		var r := _rng.randf()
+		var o := Vector3(_rng.randf_range(-0.35, 0.35), 0, _rng.randf_range(-0.35, 0.35))
+		var rot := _rng.randf_range(0, TAU)
+		if _sand.has(cell):
+			if r < 0.05:
+				items.append(_decor(p + o, Vector3(0.26, 0.08, 0.2), rot, Color(1.0, 0.78, 0.75)))
+			elif r < 0.08:
+				items.append(_decor(p + o, Vector3(0.42, 0.06, 0.12), rot, Color(1.0, 0.5, 0.2)))
+				items.append(_decor(p + o, Vector3(0.12, 0.06, 0.42), rot, Color(1.0, 0.5, 0.2)))
+			elif r < 0.13:
+				items.append(_decor(p + o, Vector3(0.22, 0.14, 0.18), rot, Color(0.62, 0.62, 0.64)))
+			elif r < 0.15:
+				items.append(_decor(p + o, Vector3(0.95, 0.22, 0.24), rot, Color(0.66, 0.56, 0.42)))
+		else:
+			if r < 0.32:
+				for k in _rng.randi_range(2, 3):
+					var h := _rng.randf_range(0.22, 0.42)
+					var bo := Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.12, 0.12))
+					items.append(_decor(p + o + bo, Vector3(0.08, h, 0.08), rot, Color(0.30, 0.58, 0.22) if k % 2 == 0 else Color(0.36, 0.66, 0.26)))
+			elif r < 0.39:
+				items.append(_decor(p + o, Vector3(0.05, 0.3, 0.05), rot, Color(0.3, 0.55, 0.2)))
+				items.append(_decor(p + o + Vector3(0, 0.3, 0), Vector3(0.17, 0.12, 0.17), rot, flowers[_rng.randi() % flowers.size()]))
+			elif r < 0.41:
+				items.append(_decor(p + o, Vector3(0.1, 0.16, 0.1), rot, Color(0.95, 0.92, 0.85)))
+				items.append(_decor(p + o + Vector3(0, 0.16, 0), Vector3(0.28, 0.1, 0.28), rot, Color(0.85, 0.2, 0.2)))
+	_add_multimesh(items, false)
+
+
+func _decor(base: Vector3, size: Vector3, rot: float, color: Color) -> Array:
+	var b := Basis(Vector3.UP, rot).scaled(size)
+	return [Transform3D(b, base + Vector3(0, size.y / 2.0, 0)), color]
+
+
+func _near_resource(p: Vector3, d: float) -> bool:
+	for r in resources:
+		if Vector2(p.x - r.position.x, p.z - r.position.z).length() < r.radius + d:
+			return true
+	return false
+
+
+# Podskakująca strzałka pokazuje, dokąd iść.
+func _make_arrow() -> void:
+	_arrow = Node3D.new()
+	var c := Color(1.0, 0.85, 0.15)
+	_arrow.add_child(Vox.cube(c, Vector3(0, 0.75, 0), Vector3(0.3, 0.7, 0.3)))
+	_arrow.add_child(Vox.cube(c, Vector3(0, 0.3, 0), Vector3(0.9, 0.2, 0.9)))
+	_arrow.add_child(Vox.cube(c, Vector3(0, 0.1, 0), Vector3(0.55, 0.2, 0.55)))
+	_arrow.add_child(Vox.cube(c, Vector3(0, -0.08, 0), Vector3(0.22, 0.16, 0.22)))
+	_arrow.visible = false
+	add_child(_arrow)
+
+
+# ---------- Ulepszenia (używane też przez HUD) ----------
+
+func _upg(id: String) -> Dictionary:
+	for u in UPGRADES:
+		if u.id == id:
+			return u
+	return {}
+
+
+func stat(id: String) -> float:
+	var u := _upg(id)
+	return float(u.values[clampi(levels[id], 0, u.values.size() - 1)])
+
+
+func item_capacity() -> int:
+	return int(stat("plecak"))
+
+
+func can_afford(cost: Dictionary) -> bool:
+	for item in cost:
+		if int(inventory.get(item, 0)) < int(cost[item]):
+			return false
+	return true
+
+
+func fmt_value(u: Dictionary, v: float) -> String:
+	if u.id == "narzedzia":
+		return "%.2f%s" % [v, u.unit]
+	if u.id == "buty":
+		return "%.1f%s" % [v, u.unit]
+	return "%d%s" % [int(v), u.unit]
+
+
+func cost_text(cost: Dictionary) -> String:
+	var parts := []
+	for item in cost:
+		parts.append("%s %d" % [ITEM_NAMES[item], cost[item]])
+	return ", ".join(parts)
+
+
+func buy_upgrade(id: String) -> void:
+	var u := _upg(id)
+	var lvl: int = levels[id]
+	if lvl >= u.values.size() - 1 or not can_afford(u.costs[lvl]):
+		return
+	for item in u.costs[lvl]:
+		inventory[item] -= int(u.costs[lvl][item])
+	levels[id] = lvl + 1
+	_apply_upgrades()
+	sfx.play("upgrade", 0.0)
+	player.bounce()
+	_warned = ""
+	_mark_dirty(true)
+	hud.show_toast("%s: poziom %d!" % [u.name, levels[id] + 1])
+	hud.refresh()
+
+
+func _apply_upgrades() -> void:
+	player.set_bag_level(levels.plecak)
+	player.set_tool_level(levels.narzedzia)
+
+
+# ---------- Pętla gry ----------
+
+func _process(delta: float) -> void:
+	_t += delta
+	_boat.position.y = _boat.position.y if _traveling else _boat_home.y + sin(_t * 1.6) * 0.06
+	_boat.rotation.z = sin(_t * 1.2) * 0.04
+	if _traveling:
+		player.position = _boat.position + Vector3(0, 0.25, 0)
+		player.animate(delta, false)
+		_follow_camera(delta)
+		return
+
+	var input: Vector2 = joystick.get_direction()
+	var moving := input.length() > 0.1
+	var in_water := not _on_land(player.position)
+	player.swimming = in_water
+	if in_water and not _was_in_water:
+		sfx.play("splash")
+	_was_in_water = in_water
+	if moving:
+		var dir := Vector3(input.x, 0, input.y)
+		var speed := stat("buty") * (SWIM_SPEED_FACTOR if in_water else 1.0)
+		_move_player(dir * speed * delta)
+		player.face_dir(dir)
+		player.working = false
+		if in_water:
+			_swim_sound_cd -= delta
+			if _swim_sound_cd <= 0.0:
+				_swim_sound_cd = 0.75
+				sfx.play("swim", 0.15, 0.7)
+	else:
+		_auto_actions(delta)
+	player.position.y = move_toward(player.position.y, SWIM_Y if in_water else 0.0, delta * 3.0)
+	player.animate(delta, moving)
+	_update_boat_interaction()
+	_update_arrow()
+	_follow_camera(delta)
+
+	_far_warn_cd = maxf(_far_warn_cd - delta, 0.0)
+	_place_sound_cd = maxf(_place_sound_cd - delta, 0.0)
+	_save_cd -= delta
+	if _dirty and _save_cd <= 0.0:
+		save_game()
+
+
+func _follow_camera(delta: float) -> void:
+	var target := Vector3(player.position.x, 0, player.position.z) + CAMERA_OFFSET
+	camera.position = camera.position.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
+	if _shake > 0.0:
+		_shake = maxf(_shake - delta, 0.0)
+		camera.position += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * _shake * 0.35
+
+
+func _move_player(step: Vector3) -> void:
+	for axis in [Vector3(step.x, 0, 0), Vector3(0, 0, step.z)]:
+		var next: Vector3 = player.position + axis
+		if _walkable(next):
+			player.position = next
+		elif _far_warn_cd <= 0.0:
+			_far_warn_cd = 5.0
+			if levels.pletwy < _upg("pletwy").values.size() - 1:
+				hud.show_toast("Za daleko! Ulepsz płetwy, by pływać dalej.")
+			else:
+				hud.show_toast("Dalej jest otwarte morze.")
+	_push_out_of_obstacles()
+
+
+func _on_land(p: Vector3) -> bool:
+	return _land.has(Vector2i(roundi(p.x), roundi(p.z)))
+
+
+func _walkable(p: Vector3) -> bool:
+	return _on_land(p) or Vector2(p.x, p.z).length() < ISLAND_R + stat("pletwy")
+
+
+func _push_out_of_obstacles() -> void:
+	var pp := Vector2(player.position.x, player.position.z)
+	for r in resources:
+		if not r.is_available():
+			continue
+		var rp := Vector2(r.position.x, r.position.z)
+		var min_d: float = r.radius + 0.35
+		var d := pp.distance_to(rp)
+		if d < min_d:
+			pp = rp + (pp - rp).normalized() * min_d if d > 0.001 else rp + Vector2(min_d, 0)
+	var lim: float = site.half_size + 0.4
+	var dx := pp.x - SITE_POS.x
+	var dz := pp.y - SITE_POS.z
+	if absf(dx) < lim and absf(dz) < lim:
+		if lim - absf(dx) < lim - absf(dz):
+			pp.x = SITE_POS.x + signf(dx) * lim
+		else:
+			pp.y = SITE_POS.z + signf(dz) * lim
+	player.position = Vector3(pp.x, player.position.y, pp.y)
+
+
+func _auto_actions(delta: float) -> void:
+	player.working = false
+	# 1) Przy budowie: wkładaj surowce
+	var dx := absf(player.position.x - SITE_POS.x)
+	var dz := absf(player.position.z - SITE_POS.z)
+	if not site.is_complete() and dx < site.half_size + 1.4 and dz < site.half_size + 1.4:
+		_deliver_cd -= delta
+		if _deliver_cd <= 0.0:
+			_deliver_cd = DELIVER_INTERVAL
+			var item: String = site.deliver_one(inventory)
+			if item != "":
+				player.working = true
+				player.face_point(site.global_position)
+				_fly_item(item)
+				_warned = ""
+				_mark_dirty()
+				hud.refresh()
+				return
+	# 2) Przy źródle surowca: zbieraj (pomijaj surowce, na które nie ma miejsca)
+	var cap := item_capacity()
+	var near: Node3D = null
+	var full_near: Node3D = null
+	var best := INF
+	for r in resources:
+		if not r.is_available():
+			continue
+		var d: float = Vector2(player.position.x - r.position.x, player.position.z - r.position.z).length() - r.radius
+		if d >= REACH:
+			continue
+		if inventory[r.item] >= cap:
+			full_near = r
+			continue
+		if d < best:
+			best = d
+			near = r
+	if near == null:
+		if full_near and _warned != full_near.item:
+			_warned = full_near.item
+			hud.show_toast("Brak miejsca na %s! Zanieś je na budowę albo ulepsz plecak." % ITEM_NAMES_LOWER[full_near.item])
+		return
+	player.working = true
+	player.face_point(near.global_position)
+	_action_cd -= delta
+	if _action_cd <= 0.0:
+		_action_cd = stat("narzedzia")
+		var got: String = near.hit()
+		if got != "":
+			inventory[got] += 1
+			sfx.play(HIT_SOUNDS[got], 0.12)
+			_spawn_chips(got, near.global_position + Vector3(0, 1.0, 0))
+			_float_text("+1 " + ITEM_NAMES[got], near.global_position + Vector3(0, 2.4, 0))
+			_mark_dirty()
+			hud.refresh()
+
+
+func _mark_dirty(now := false) -> void:
+	_dirty = true
+	if now:
+		_save_cd = 0.0
+
+
+func _update_boat_interaction() -> void:
+	var near := Vector2(player.position.x - _pier_end.x, player.position.z - _pier_end.z).length() < 1.8
+	hud.set_sail_visible(near and boat_repaired and not hud.menu_open())
+	if near and not boat_repaired and not _boat_warned:
+		_boat_warned = true
+		hud.show_toast("Łódź jest rozbita. Ukończ szałas, żeby ją naprawić.")
+	if not near:
+		_boat_warned = false
+
+
+func _update_arrow() -> void:
+	var target := Vector3.INF
+	if site.is_complete():
+		if boat_repaired:
+			target = _pier_end + Vector3(0, 2.4, 0)
+	else:
+		var carrying := false
+		for item in site.remaining():
+			if inventory[item] > 0:
+				carrying = true
+		var far := Vector2(player.position.x - SITE_POS.x, player.position.z - SITE_POS.z).length() > 5.0
+		if carrying and far:
+			target = SITE_POS + Vector3(0, [2.6, 4.4, 7.6][clampi(site.stage, 0, 2)], 0)
+	if target == Vector3.INF or Vector2(player.position.x - target.x, player.position.z - target.z).length() < 2.0:
+		_arrow.visible = false
+		return
+	_arrow.visible = true
+	_arrow.position = target + Vector3(0, absf(sin(_t * 4.0)) * 0.5, 0)
+	_arrow.rotation.y = _t * 2.0
+
+
+func _on_stage_completed(index: int) -> void:
+	_mark_dirty(true)
+	_shake = 0.35
+	if not site.is_complete():
+		sfx.play("stage", 0.0)
+		hud.show_toast("Etap ukończony: %s!" % site.stages[index].name)
+	hud.refresh()
+
+
+func _on_project_completed() -> void:
+	sfx.play("complete", 0.0)
+	_shake = 0.6
+	hud.show_toast("Szałas ukończony! Brawo!")
+	_confetti(SITE_POS + Vector3(0, 7, 0))
+	hud.refresh()
+	var tw := create_tween()
+	tw.tween_interval(2.6)
+	tw.tween_callback(_repair_boat)
+
+
+func _repair_boat() -> void:
+	boat_repaired = true
+	_set_boat(true)
+	_boat.scale = Vector3(0.6, 0.6, 0.6)
+	create_tween().tween_property(_boat, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_confetti(_boat_home + Vector3(0, 2, 0))
+	sfx.play("upgrade", 0.0)
+	hud.show_toast("Łódź naprawiona! Idź na pomost.")
+	_mark_dirty(true)
+	hud.refresh()
+
+
+func _on_block_placed(pos: Vector3) -> void:
+	var world := site.to_global(pos)
+	for i in 4:
+		var c := Vox.cube(Color(0.9, 0.85, 0.75), world + Vector3(0, -0.45, 0), Vector3(0.14, 0.14, 0.14))
+		add_child(c)
+		var dir := Vector3(cos(i * PI / 2.0 + 0.4), 0, sin(i * PI / 2.0 + 0.4))
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(c, "position", c.position + dir * 0.8 + Vector3(0, 0.25, 0), 0.35)
+		tw.tween_property(c, "scale", Vector3(0.05, 0.05, 0.05), 0.35)
+		tw.chain().tween_callback(c.queue_free)
+	if _place_sound_cd <= 0.0:
+		_place_sound_cd = 0.1
+		sfx.play("place", 0.15, 0.8)
+
+
+# ---------- Podróż ----------
+
+func start_voyage() -> void:
+	if _traveling or not boat_repaired:
+		return
+	_traveling = true
+	hud.set_sail_visible(false)
+	_arrow.visible = false
+	player.swimming = false
+	player.working = false
+	player.rotation.y = _boat.rotation.y
+	save_game()
+	sfx.play("splash", 0.0)
+	var out := _boat_home + Vector3(_pier_dir.x, 0, _pier_dir.y) * 20.0
+	var tw := create_tween()
+	tw.tween_property(_boat, "position", out, 4.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	var t2 := create_tween()
+	t2.tween_interval(2.4)
+	t2.tween_callback(func():
+		hud.fade_to(1.0, 1.2, "Wyspa 2 · Zielona Dolina",
+			"Tu zbudujesz drewniany dom.\nTa wyspa pojawi się w następnej fazie gry.\nNa razie wracasz na Plażę Rozbitka."))
+	t2.tween_interval(5.0)
+	t2.tween_callback(func():
+		tw.kill()
+		_boat.position = _boat_home
+		player.position = _pier_end
+		player.rotation.y = atan2(-_pier_dir.x, -_pier_dir.y)
+		camera.position = Vector3(player.position.x, 0, player.position.z) + CAMERA_OFFSET
+		_traveling = false
+		hud.fade_to(0.0, 1.0))
+
+
+# ---------- Efekty ----------
+
+# Kosteczki surowca lecą z drzewa/skały do plecaka postaci.
+func _spawn_chips(item: String, from: Vector3) -> void:
+	for i in 3:
+		var c := Vox.cube(ITEM_COLORS[item], from + Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0, 0.4), _rng.randf_range(-0.3, 0.3)), Vector3(0.16, 0.16, 0.16))
+		add_child(c)
+		var dur := 0.35 + i * 0.06
+		var tw := create_tween().set_parallel(true)
+		tw.tween_method(func(k: float):
+			var bag: Vector3 = player.position + Vector3(0, 1.1, 0)
+			var p: Vector3 = c.get_meta("start").lerp(bag, k)
+			p.y += sin(k * PI) * 1.0
+			c.position = p, 0.0, 1.0, dur)
+		tw.tween_property(c, "rotation", Vector3(4, 5, 0), dur)
+		c.set_meta("start", c.position)
+		tw.chain().tween_callback(c.queue_free)
+		if i == 2:
+			tw.chain().tween_callback(func():
+				sfx.play("pickup", 0.1, 0.6)
+				player.bag_bump())
+
+
+func _fly_item(item: String) -> void:
+	var c := Vox.cube(ITEM_COLORS[item], player.position + Vector3(0, 1.3, 0), Vector3(0.3, 0.3, 0.3))
+	add_child(c)
+	var end := SITE_POS + Vector3(_rng.randf_range(-1.5, 1.5), 1.0 + site.stage * 1.2, _rng.randf_range(-1.5, 1.5))
+	var dur := 0.6
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(c, "position:x", end.x, dur)
+	tw.tween_property(c, "position:z", end.z, dur)
+	tw.tween_property(c, "position:y", maxf(c.position.y, end.y) + 1.6, dur * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(c, "rotation", Vector3(2, 3, 0), dur)
+	tw.chain().tween_property(c, "position:y", end.y, dur * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.chain().tween_callback(func(): sfx.play("deliver", 0.12, 0.8))
+	tw.chain().tween_property(c, "scale", Vector3(0.01, 0.01, 0.01), 0.12)
+	tw.chain().tween_callback(c.queue_free)
+
+
+func _float_text(text: String, pos: Vector3) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.font_size = 48
+	l.pixel_size = 0.01
+	l.outline_size = 18
+	l.outline_modulate = Color(0.05, 0.05, 0.1, 0.9)
+	l.position = pos
+	add_child(l)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(l, "position", pos + Vector3(0, 1.2, 0), 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func _confetti(origin: Vector3) -> void:
+	var colors := [Color(1, 0.3, 0.3), Color(1, 0.85, 0.2), Color(0.3, 0.8, 1), Color(0.5, 1, 0.4), Color(1, 0.5, 0.9)]
+	for i in 50:
+		var c := Vox.cube(colors[i % colors.size()], origin, Vector3(0.2, 0.2, 0.2))
+		add_child(c)
+		var end := origin + Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-6, 6))
+		end.y = 0.1
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(c, "position:x", end.x, 1.4)
+		tw.tween_property(c, "position:z", end.z, 1.4)
+		tw.tween_property(c, "position:y", origin.y + 3.0, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(c, "rotation", Vector3(_rng.randf() * 8, _rng.randf() * 8, 0), 1.4)
+		tw.chain().tween_property(c, "position:y", 0.1, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.chain().tween_interval(1.5)
+		tw.chain().tween_callback(c.queue_free)
+
+
+# ---------- Ustawienia, zapis, menu ----------
+
+func apply_settings() -> void:
+	sfx.sound_volume = float(settings.sound)
+	sfx.music_volume = float(settings.music)
+	sfx.apply_volumes()
+	Engine.max_fps = int(settings.fps)
+
+
+func save_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings))
+
+
+func _load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	var data = JSON.parse_string(f.get_as_text()) if f else null
+	if data is Dictionary:
+		settings.sound = clampf(float(data.get("sound", 0.8)), 0.0, 1.0)
+		settings.music = clampf(float(data.get("music", 0.5)), 0.0, 1.0)
+		settings.fps = 30 if int(data.get("fps", 60)) == 30 else 60
+
+
+func save_game() -> void:
+	_dirty = false
+	_save_cd = 2.0
+	var data := {"version": GAME_VERSION, "inventory": inventory, "levels": levels,
+		"stage": site.stage, "delivered": site.delivered, "boat": boat_repaired}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
+
+
+func _load_game() -> void:
+	var stage := 0
+	var delivered := {}
+	if FileAccess.file_exists(SAVE_PATH):
+		var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+		var data = JSON.parse_string(f.get_as_text()) if f else null
+		if data is Dictionary:
+			for k in inventory:
+				inventory[k] = int(data.get("inventory", {}).get(k, 0))
+			for k in levels:
+				levels[k] = clampi(int(data.get("levels", {}).get(k, 0)), 0, _upg(k).values.size() - 1)
+			stage = int(data.get("stage", 0))
+			for k in data.get("delivered", {}):
+				delivered[k] = int(data.delivered[k])
+			boat_repaired = bool(data.get("boat", false)) or stage >= 3
+	site.restore(stage, delivered)
+
+
+func new_game() -> void:
+	get_tree().paused = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	get_tree().reload_current_scene()
+
+
+func quit_game() -> void:
+	save_game()
+	save_settings()
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if site:
+			save_game()
+		save_settings()
+
+
+# ---------- Sprawdzanie nowej wersji (GitHub) ----------
+
+func _check_for_update() -> void:
+	if OS.has_feature("editor") or DisplayServer.get_name() == "headless":
+		return
+	var req := HTTPRequest.new()
+	req.timeout = 8.0
+	add_child(req)
+	req.request_completed.connect(func(result: int, code: int, _headers, body: PackedByteArray):
+		req.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+			return
+		var data = JSON.parse_string(body.get_string_from_utf8())
+		if not (data is Dictionary):
+			return
+		var tag := str(data.get("tag_name", "")).trim_prefix("v")
+		if _version_newer(tag, GAME_VERSION):
+			hud.show_update(tag, str(data.get("html_url", ""))))
+	req.request(UPDATE_URL, ["User-Agent: IslandHutHop", "Accept: application/vnd.github+json"])
+
+
+static func _version_newer(a: String, b: String) -> bool:
+	var pa := a.split(".")
+	var pb := b.split(".")
+	for i in maxi(pa.size(), pb.size()):
+		var x := int(pa[i]) if i < pa.size() else 0
+		var y := int(pb[i]) if i < pb.size() else 0
+		if x != y:
+			return x > y
+	return false

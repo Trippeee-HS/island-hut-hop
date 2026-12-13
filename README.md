@@ -1,0 +1,91 @@
+# Island Hut Hop
+
+Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
+
+**Aktualna wersja: 0.03** (prototyp, Faza 0: pierwsza wyspa)
+
+## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
+
+1. Zainstaluj **Obtainium** z https://github.com/ImranR98/Obtainium/releases (plik `app-arm64-v8a-release.apk`) albo z F-Droid.
+2. Otwórz Obtainium, dotknij **Add App** i wklej adres: `https://github.com/Trippeee-HS/island-hut-hop`
+3. Dotknij **Add**, a potem **Install**.
+   - Android poprosi o zgodę na instalowanie aplikacji z Obtainium. Zgódź się.
+4. Gotowe. Gdy pojawi się nowa wersja, Obtainium ją pobierze i zainstaluje. W razie potrzeby pokaże powiadomienie z jednym przyciskiem.
+
+Możesz też pobrać plik APK ręcznie z zakładki **Releases**. Gra sama sprawdza też przy starcie, czy jest nowa wersja, i pokazuje przycisk „Pobierz wersję …”.
+
+## Jak grać
+
+- **Ruch:** dotknij dolnej części ekranu i przeciągnij palcem. Pojawi się joystick.
+- **Zbieranie:** stań obok drzewa, skały lub krzaka i puść joystick. Postać sama zacznie pracować.
+- **Budowa:** podejdź do placu budowy. Postać sama odda surowce, a klocki będą się pojawiać jeden po drugim.
+- **Cel** jest zawsze widoczny w karcie pod górnym paskiem. Żółta strzałka pokazuje, dokąd iść.
+- **Plecak** ma osobne miejsce na każdy surowiec. Paski u góry robią się żółte, a potem czerwone, gdy miejsce się kończy.
+- **Ulepszenia** (lewy dolny róg): plecak, narzędzia, buty i płetwy.
+- **Pływanie:** możesz pływać wokół wyspy. Płetwy zwiększają zasięg.
+- **Łódź:** po ukończeniu szałasu łódź przy pomoście zostanie naprawiona. Wejdź na pomost i dotknij „Wypłyń!”.
+- **Menu** (prawy górny róg):
+  - zapis gry,
+  - ustawienia (głośność dźwięków i muzyki, 30 lub 60 FPS),
+  - nowa gra, z potwierdzeniem,
+  - wyjście z gry.
+
+## Uruchomienie na komputerze (Godot)
+
+1. Pobierz **Godot 4** (4.3 lub nowszy, wersja Standard) z https://godotengine.org/download.
+2. W Godot kliknij **Import** i wskaż plik `project.godot`.
+3. Naciśnij **F5**. Na komputerze możesz sterować klawiszami WASD albo przeciągając myszką.
+
+## Struktura projektu
+
+| Plik | Co robi |
+| --- | --- |
+| `scripts/main.gd` | Świat (wyspa, woda, pomost, łódź, detale), pętla gry, ulepszenia, zapis, sprawdzanie nowej wersji |
+| `scripts/hud.gd` | Interfejs: plecak, karta celu, komunikaty, ulepszenia, menu, ustawienia, ekran podróży |
+| `scripts/build_site.gd` | Plac budowy: etapy szałasu, koszty i animacja klocków |
+| `scripts/resource_node.gd` | Drzewo, skała lub krzak: wytrzymałość, odrastanie i pasek |
+| `scripts/player.gd` | Postać z klocków: animacje, plecak, narzędzie, sylwetka za przeszkodami |
+| `scripts/sfx.gd` | Dźwięki i muzyka |
+| `scripts/joystick.gd` | Pływający joystick dotykowy |
+| `scripts/voxel.gd` | Pomocnik do tworzenia klocków i materiałów |
+| `sounds/` | Wygenerowane efekty dźwiękowe i pętla muzyczna |
+| `apk/` | Gotowe pliki APK kolejnych wersji |
+
+## Historia wersji
+
+### 0.03
+- Nowa nazwa gry: **Island Hut Hop**. Pierwszy gotowy plik APK z automatycznymi aktualizacjami przez Obtainium.
+- Plecak ma osobny limit na każdy surowiec (12 → 35), więc drewno nie zablokuje miejsca na kamień.
+- Oddawanie materiałów jest 2 razy wolniejsze niż w 0.02 (co 0,32 s), a lot surowca na budowę trwa dłużej.
+- Czytelniejszy interfejs:
+  - paski zapełnienia plecaka zmieniają kolor (zielony, żółty, czerwony),
+  - cel z paskami postępu jest w jednej karcie pod górnym paskiem, a napis nad budową zniknął,
+  - komunikaty mają ciemne tło,
+  - tekst nad surowcami ma mocniejszy obrys.
+- Menu w prawym górnym rogu:
+  - zapis gry,
+  - ustawienia (głośność dźwięków, głośność muzyki, 30 lub 60 FPS),
+  - nowa gra z potwierdzeniem,
+  - wyjście z gry.
+- Woda z falami, zmarszczkami, pianą przy brzegu i ciemniejszym kolorem dalej od wyspy.
+- Detale na wyspie: kępki trawy, kwiaty, grzyby, muszle, rozgwiazdy, kamyki i wyrzucone drewno.
+- Efekty:
+  - drzewa i skały trzęsą się przy uderzeniu,
+  - kosteczki surowca lecą do plecaka, a plecak podskakuje,
+  - przy stawianiu klocków unosi się pył,
+  - kamera drga po ukończeniu etapu,
+  - po ukończeniu szałasu lecą konfetti.
+- Dźwięki: siekiera, kilof, liście, zbieranie, oddawanie, stawianie klocków, ukończenie etapu i budowli, ulepszenie, plusk i pływanie. Do tego spokojna muzyka w tle.
+- Pomost i łódź: po ukończeniu szałasu łódź zostaje naprawiona, a przycisk „Wypłyń!” uruchamia animację rejsu i zapowiedź wyspy 2.
+- Żółta strzałka pokazuje, dokąd iść.
+- Gra sprawdza przy starcie, czy na GitHubie jest nowsza wersja.
+
+### 0.02
+- Pasek ilości i odrastania nad surowcami, pieńki po ścięciu.
+- Półprzezroczyste liście i żółta sylwetka postaci za przeszkodami.
+- Pływanie wokół wyspy.
+- Ulepszenia postaci: plecak, narzędzia, buty i płetwy.
+- Wolniejsze oddawanie materiałów, palmy i dęby, numer wersji na ekranie.
+
+### 0.01
+- Pierwsza wyspa, zbieranie drewna, kamienia i liści, szałas w 3 etapach, autozapis.

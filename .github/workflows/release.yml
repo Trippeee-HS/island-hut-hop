@@ -1,0 +1,22 @@
+# Po wysłaniu tagu (np. v0.04) tworzy wydanie na GitHubie z plikiem APK z folderu apk/.
+# Z tych wydań korzysta Obtainium na telefonie i sprawdzanie nowej wersji w grze.
+name: Wydanie
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Utwórz wydanie z APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          APK="apk/IslandHutHop-${VER}.apk"
+          test -f "$APK"
+          NOTES=$(awk "/^### ${VER}\$/{f=1;next} /^### /{f=0} f" README.md)
+          gh release create "$GITHUB_REF_NAME" "$APK" --title "Island Hut Hop ${VER}" --notes "$NOTES"
