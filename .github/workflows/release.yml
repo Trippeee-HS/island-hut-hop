@@ -1,9 +1,11 @@
-# Po wysłaniu tagu (np. v0.04) tworzy wydanie na GitHubie z plikiem APK z folderu apk/.
+# Gdy na gałąź main trafi nowy plik apk/IslandHutHop-X.YZ.apk, tworzy wydanie vX.YZ z tym plikiem.
 # Z tych wydań korzysta Obtainium na telefonie i sprawdzanie nowej wersji w grze.
 name: Wydanie
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["apk/**"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -11,12 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Utwórz wydanie z APK
+      - name: Utwórz wydania dla nowych plików APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER="${GITHUB_REF_NAME#v}"
-          APK="apk/IslandHutHop-${VER}.apk"
-          test -f "$APK"
-          NOTES=$(awk "/^### ${VER}\$/{f=1;next} /^### /{f=0} f" README.md)
-          gh release create "$GITHUB_REF_NAME" "$APK" --title "Island Hut Hop ${VER}" --notes "$NOTES"
+          for APK in apk/IslandHutHop-*.apk; do
+            VER=$(basename "$APK" .apk | sed 's/IslandHutHop-//')
+            if gh release view "v$VER" >/dev/null 2>&1; then
+              echo "v$VER już istnieje"; continue
+            fi
+            NOTES=$(awk "/^### ${VER}\$/{f=1;next} /^### /{f=0} f" README.md)
+            gh release create "v$VER" "$APK" --target "$GITHUB_SHA" --title "Island Hut Hop ${VER}" --notes "$NOTES" --latest
+          done
