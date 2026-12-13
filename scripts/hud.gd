@@ -161,15 +161,16 @@ func _build_top() -> void:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(panel)
+	panel.add_theme_stylebox_override("panel", _box(Color(0.08, 0.10, 0.16, 0.86), 18, 10))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 14)
 	panel.add_child(row)
 	# siatka 3 kolumn: na wyspach z większą liczbą surowców robią się 2 rzędy
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 10)
 	row.add_child(grid)
 	for item in ITEMS:
 		var c := VBoxContainer.new()
@@ -177,14 +178,31 @@ func _build_top() -> void:
 		c.add_theme_constant_override("separation", 4)
 		grid.add_child(c)
 		_item_cells[item] = c
-		var l := _label(26)
-		c.add_child(l)
-		var b := _bar(12)
+		# kolorowy kwadracik surowca + nazwa i licznik (mniejsza czcionka, żeby był oddech)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(line)
+		var icon := Panel.new()
+		icon.custom_minimum_size = Vector2(18, 18)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var isb := _box(main.ITEM_COLORS[item], 5, 0)
+		isb.border_color = Color(1, 1, 1, 0.5)
+		isb.set_border_width_all(2)
+		icon.add_theme_stylebox_override("panel", isb)
+		line.add_child(icon)
+		var l := _label(22)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		line.add_child(l)
+		var b := _bar(10)
 		c.add_child(b)
 		_item_labels[item] = l
 		_item_bars[item] = b
 	var menu_btn := _button("Menu", open_menu, 64)
-	menu_btn.custom_minimum_size = Vector2(110, 64)
+	menu_btn.custom_minimum_size = Vector2(100, 64)
+	menu_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	menu_btn.add_theme_font_size_override("font_size", 24)
 	row.add_child(menu_btn)
 	joystick_blocker_late(menu_btn)

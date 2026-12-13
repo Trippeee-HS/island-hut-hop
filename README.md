@@ -61,6 +61,9 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
   - Stare poziomy z zapisu przeliczają się na nową skalę, ale nie wyżej niż pozwala odwiedzona wyspa. Surowce w plecaku zostają.
 - **Większe wyspy przy tej samej liczbie surowców:** Plaża Rozbitka ma promień 15, Zielona Dolina 18.
 - **Warsztat i Stolarz** stoją na otwartej łące przed domem. Wokół nich i między nimi a kamerą nie rosną drzewa ani skały, które by je zasłaniały.
+- **Czytelniejszy górny pasek:** kolorowy kwadracik przed każdym surowcem, mniejsza czcionka i więcej odstępu, więc 6 surowców mieści się bez ścisku.
+- **Napisy w świecie** („Stolarz”, „Pomocnik”, „Skrzynka”, „+1 Deski”) mają większy rozmiar i grubszy ciemny kontur, więc są czytelne także na jasnej trawie.
+- **Bez powtórek komunikatów:** karta u góry mówi, co jest celem albo co ukończono i jaka jest nagroda, a dolny komunikat podpowiada następny krok.
 - Aktualizacja w grze pokazuje rozmiar pliku do pobrania: na przycisku („Aktualizuj do … (45,2 MB)”), w oknie aktualizacji i w trakcie pobierania („18,1 MB / 45,2 MB”).
 
 ### 0.09

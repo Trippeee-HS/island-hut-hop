@@ -48,8 +48,9 @@ func _ready() -> void:
 	tag.text = "Pomocnik"
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.font_size = 34
-	tag.pixel_size = 0.01
-	tag.outline_size = 10
+	tag.pixel_size = 0.013
+	tag.outline_size = 18
+	tag.outline_modulate = Color(0.04, 0.06, 0.10, 0.95)
 	tag.position = Vector3(0, 1.95, 0)
 	add_child(tag)
 

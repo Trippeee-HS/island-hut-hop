@@ -18,7 +18,8 @@ const ISLANDS := {
 		"goals": ["site", "boat"],
 		"items": ["drewno", "liscie", "kamien"],
 		"site_done": ["Szałas ukończony!", "Teraz napraw łódź przy pomoście."],
-		"all_done": ["Łódź gotowa do drogi!", "Wejdź na pomost i wypłyń na kolejną wyspę."],
+		"all_done": ["Plaża Rozbitka ukończona!", "Nagroda: naprawiona łódź, możesz pływać między wyspami."],
+		"next_hint": "Wejdź na pomost i dotknij „Wypłyń!”, żeby popłynąć do Zielonej Doliny.",
 	},
 	2: {
 		"name": "Zielona Dolina",
@@ -37,7 +38,8 @@ const ISLANDS := {
 		"items": ["drewno", "liscie", "kamien", "glina", "len", "deski"],
 		"workbench_pos": Vector3(7.5, 0, 3.0),   # przed domem, na otwartej łące
 		"site_done": ["Dom ukończony!", "Stolarz wprowadził się do doliny."],
-		"all_done": ["Zielona Dolina ukończona!", "Stolarz robi deski 2× szybciej. Kolejne wyspy w następnych wersjach."],
+		"all_done": ["Zielona Dolina ukończona!", "Nagroda: Stolarz robi deski 2× szybciej."],
+		"next_hint": "Wróć łodzią na Plażę Rozbitka albo rozwijaj ulepszenia. Wyspa 3 wkrótce.",
 	},
 }
 

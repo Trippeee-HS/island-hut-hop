@@ -311,7 +311,7 @@ func begin_play(animate := true) -> void:
 		_cam_from = camera.global_transform
 		_cam_blend = 0.0
 		create_tween().tween_property(self, "_cam_blend", 1.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	hud.show_toast(goal_info().note)
+	hud.show_toast(next_hint())
 
 
 func _title_camera() -> void:
@@ -535,8 +535,9 @@ func _spawn_npc(animate: bool) -> void:
 	tag.text = "Stolarz"
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.font_size = 40
-	tag.pixel_size = 0.01
-	tag.outline_size = 12
+	tag.pixel_size = 0.013
+	tag.outline_size = 18
+	tag.outline_modulate = Color(0.04, 0.06, 0.10, 0.95)
 	tag.position = Vector3(0, 2.15, 0)
 	_npc.add_child(tag)
 	if animate:
@@ -1006,8 +1007,9 @@ func _spawn_helper_and_chest() -> void:
 	_chest_label = Label3D.new()
 	_chest_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_chest_label.font_size = 40
-	_chest_label.pixel_size = 0.01
-	_chest_label.outline_size = 12
+	_chest_label.pixel_size = 0.013
+	_chest_label.outline_size = 18
+	_chest_label.outline_modulate = Color(0.04, 0.06, 0.10, 0.95)
 	_chest_label.position = Vector3(0, 1.35, 0)
 	_chest.add_child(_chest_label)
 	_update_chest_label()
@@ -1484,6 +1486,20 @@ func _pop(node: Node3D, amount := 1.08) -> void:
 	tw.tween_property(node, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
+# Dolny komunikat: krótka wskazówka, co zrobić teraz (karta u góry mówi, CO jest celem).
+func next_hint() -> String:
+	var g := current_goal()
+	if g == "":
+		return str(cfg.get("next_hint", "Rozwijaj ulepszenia albo wypłyń dalej."))
+	if g == "site":
+		if site.remaining().has("deski") and _workbench:
+			return "Stań przy warsztacie z drewnem w plecaku, a zrobisz deski."
+		return "Zbierz surowce z karty u góry. Strzałka pokaże, dokąd je zanieść."
+	if g == "boat":
+		return "Zanieś surowce na koniec pomostu. Strzałka pokaże drogę."
+	return "Zanieś surowce tam, gdzie pokazuje strzałka."
+
+
 # Co pokazać w karcie celu.
 # Co pokazać w karcie celu.
 func goal_info() -> Dictionary:
@@ -1819,9 +1835,9 @@ func _float_text(text: String, pos: Vector3) -> void:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.font_size = 48
-	l.pixel_size = 0.01
-	l.outline_size = 18
-	l.outline_modulate = Color(0.05, 0.05, 0.1, 0.9)
+	l.pixel_size = 0.012
+	l.outline_size = 22
+	l.outline_modulate = Color(0.04, 0.06, 0.10, 0.95)
 	l.position = pos
 	add_child(l)
 	var tw := create_tween().set_parallel(true)
