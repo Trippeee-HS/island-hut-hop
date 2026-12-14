@@ -132,6 +132,72 @@ func _button(text: String, cb: Callable, height := 84) -> Button:
 	return b
 
 
+# ---------- Płynne przewijanie palcem ----------
+# Lista przesuwa się za palcem w każdym miejscu (także po przyciskach) i po puszczeniu toczy się dalej.
+# Krótkie dotknięcie bez przesuwania naciska przycisk pod palcem; przesuwanie niczego nie naciska.
+var _scrolls := {}
+
+
+func _touch_scroll(sc: ScrollContainer) -> void:
+	_scrolls[sc] = {"down": false, "drag": false, "start": Vector2.ZERO, "pos": 0.0, "vel": 0.0, "t": 0}
+	sc.gui_input.connect(_on_scroll_input.bind(sc))
+
+
+func _on_scroll_input(ev: InputEvent, sc: ScrollContainer) -> void:
+	var st: Dictionary = _scrolls[sc]
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed:
+			st.down = true
+			st.drag = false
+			st.start = ev.position
+			st.pos = float(sc.scroll_vertical)
+			st.vel = 0.0
+			st.t = Time.get_ticks_usec()
+		else:
+			if st.down and not st.drag:
+				_tap_in(sc, sc.get_global_transform() * ev.position)
+			st.down = false
+		sc.accept_event()
+	elif ev is InputEventMouseMotion and st.down:
+		if not st.drag and ev.position.distance_to(st.start) > 14.0:
+			st.drag = true
+		if st.drag:
+			st.pos = clampf(st.pos - ev.relative.y, 0.0, _scroll_max(sc))
+			sc.scroll_vertical = int(st.pos)
+			var now: int = Time.get_ticks_usec()
+			var dt: float = maxf((now - st.t) / 1000000.0, 0.004)
+			st.t = now
+			st.vel = lerpf(st.vel, -ev.relative.y / dt, 0.4)
+		sc.accept_event()
+
+
+func _scroll_max(sc: ScrollContainer) -> float:
+	var child: Control = sc.get_child(0) if sc.get_child_count() > 0 else null
+	return maxf(0.0, (child.size.y if child else 0.0) - sc.size.y)
+
+
+func _tap_in(sc: ScrollContainer, gpos: Vector2) -> void:
+	for b in sc.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().has_point(gpos):
+			b.modulate = Color(0.8, 0.8, 0.8)
+			create_tween().tween_property(b, "modulate", Color.WHITE, 0.18)
+			b.pressed.emit()
+			return
+
+
+# bezwładność po puszczeniu palca
+func _update_scrolls(delta: float) -> void:
+	for sc in _scrolls:
+		var st: Dictionary = _scrolls[sc]
+		if st.down or absf(st.vel) < 15.0 or not sc.is_visible_in_tree():
+			continue
+		st.pos = clampf(st.pos + st.vel * delta, 0.0, _scroll_max(sc))
+		sc.scroll_vertical = int(st.pos)
+		st.vel *= pow(0.03, delta)
+		if st.pos <= 0.0 or st.pos >= _scroll_max(sc):
+			st.vel = 0.0
+
+
 func _center_panel(width: int, height: int) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.set_anchors_preset(Control.PRESET_CENTER)
@@ -306,6 +372,7 @@ func _build_bag() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
+	_touch_scroll(scroll)
 	_bag_grid = GridContainer.new()
 	_bag_grid.columns = 2
 	_bag_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -395,6 +462,7 @@ func _build_achievements() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
+	_touch_scroll(scroll)
 	_ach_list = VBoxContainer.new()
 	_ach_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ach_list.add_theme_constant_override("separation", 10)
@@ -494,8 +562,8 @@ func _build_voyage() -> void:
 	_voyage_scroll = ScrollContainer.new()
 	_voyage_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_voyage_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_voyage_scroll.scroll_deadzone = 14
 	col.add_child(_voyage_scroll)
+	_touch_scroll(_voyage_scroll)
 	_voyage_list = VBoxContainer.new()
 	_voyage_list.add_theme_constant_override("separation", 12)
 	_voyage_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -521,6 +589,7 @@ func show_voyage(options: Array) -> void:
 			_voyage_panel.visible = false
 			_sync_modal()
 			main.sail_to(o.id), 86)
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE   # dotyk obsługuje przewijana lista
 		b.disabled = not o.enabled
 		if o.get("here", false):
 			# wyspa, na której stoisz: zielona ramka i dopisek
@@ -962,8 +1031,8 @@ func _build_upgrades() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.scroll_deadzone = 14
 	col.add_child(scroll)
+	_touch_scroll(scroll)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 14)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -985,6 +1054,7 @@ func _build_upgrades() -> void:
 		info.add_child(effect_l)
 		info.add_child(cost_l)
 		var btn := _button("Ulepsz", main.buy_upgrade.bind(u.id), 80)
+		btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.custom_minimum_size = Vector2(150, 80)
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(btn)
@@ -1161,6 +1231,7 @@ var _update_state := "idle"   # idle, downloading, ready, failed
 
 
 func _process(_delta: float) -> void:
+	_update_scrolls(_delta)
 	if _update_state == "downloading":
 		var p: float = main.update_progress()
 		if p >= 0.0:

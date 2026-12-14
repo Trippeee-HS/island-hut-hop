@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.19** (pełna gra: 10 wysp)
+**Aktualna wersja: 0.20** (pełna gra: 10 wysp)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,11 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.20
+- **Płynne przewijanie palcem** w oknach rejsu, ulepszeń, osiągnięć i plecaka.
+  - Lista przesuwa się za palcem w każdym miejscu, także po przyciskach, a po puszczeniu jeszcze chwilę się toczy.
+  - Krótkie dotknięcie wybiera wyspę lub ulepszenie, a przesuwanie niczego przypadkiem nie naciska.
 
 ### 0.19
 - **Przewijane okno rejsu.** Lista 10 wysp przewija się palcem, a po otwarciu sama ustawia się na wyspie, na której stoisz. Przycisk „Zostań na wyspie” jest zawsze widoczny.
