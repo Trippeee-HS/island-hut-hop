@@ -3,7 +3,7 @@
 extends CanvasLayer
 
 const Joystick = preload("res://scripts/joystick.gd")
-const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly", "granit", "lod", "szklo", "lupek", "piora", "plotno"]
+const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly", "granit", "lod", "szklo", "lupek", "piora", "plotno", "piaskowiec", "zloto", "klejnoty", "marmur"]
 
 var main: Node
 var joystick: Control
@@ -236,6 +236,58 @@ func _build_top() -> void:
 		_goal_flow.add_child(hb)
 		_goal_rows.append({"row": hb, "icon": icon, "label": l})
 	_build_bag()
+
+
+# Ekran końcowy po finale (wyspa 10): podziękowanie, statystyki i dalsza gra w trybie swobodnym.
+func show_end_screen(st: Dictionary) -> void:
+	var panel := _center_panel(660, 900)
+	panel.add_theme_stylebox_override("panel", _box(Color(0.10, 0.08, 0.16, 0.96), 28, 28))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 18)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(col)
+	var crown := _label(80, "♛")
+	crown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crown.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30))
+	col.add_child(crown)
+	var t := _label(52, "Koniec podróży!")
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	col.add_child(t)
+	var sub := _label(28, "Wszystkie 10 wysp zbudowane.\nWyspa Koronna jest twoja!")
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(sub)
+	var secs := int(st.time)
+	var lines := [
+		"Czas gry: %d h %02d min" % [secs / 3600, (secs / 60) % 60],
+		"Zebrane surowce: %d" % st.gathered,
+		"Rejsy łodzią: %d" % st.voyages,
+		"Osiągnięcia: %d / %d" % [st.achievements, st.achievements_total],
+	]
+	for l in lines:
+		var lb := _label(28, l)
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.add_theme_color_override("font_color", Color(0.85, 0.90, 1.0))
+		col.add_child(lb)
+	var thanks := _label(30, "Dziękuję za grę!\n— Trippeee")
+	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	thanks.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	col.add_child(thanks)
+	col.add_child(_button("Graj dalej", func():
+		panel.visible = false
+		_end_panel = null
+		_sync_modal()
+		show_toast("Tryb swobodny: pływaj po wyspach, zbieraj i rozwijaj ulepszenia.")))
+	_end_panel = panel
+	panel.visible = true
+	panel.scale = Vector2(0.8, 0.8)
+	panel.pivot_offset = panel.size / 2.0
+	create_tween().tween_property(panel, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	main.sfx.play("stage", 0.0, 0.9)
+	_sync_modal()
+
+
+var _end_panel: PanelContainer
 
 
 # Plecak: pełna lista surowców ze wszystkich wysp.
@@ -848,7 +900,7 @@ func _build_dim() -> void:
 
 
 func _modal_panels() -> Array:
-	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel, _voyage_panel, _ach_panel, _bag_panel]
+	return [_upg_panel, _menu_panel, _settings_panel, _confirm_panel, _update_panel, _voyage_panel, _ach_panel, _bag_panel, _end_panel]
 
 
 func modal_open() -> bool:
@@ -1249,9 +1301,12 @@ func fade_to(alpha: float, duration: float, title := "", text := "") -> Tween:
 func refresh() -> void:
 	var cap: int = main.item_capacity()
 	# kafelki: tylko surowce tej wyspy; kolor liczby mówi o zapełnieniu
+	var needed := {}
+	for row in main.goal_info().rows:
+		needed[row[0]] = true
 	for item in ITEMS:
 		var n: int = main.inventory[item]
-		_item_cells[item].visible = main.cfg.items.has(item)
+		_item_cells[item].visible = main.cfg.items.has(item) or needed.has(item)
 		_item_labels[item].text = str(n)
 		var ratio := float(n) / cap
 		var col := Color.WHITE if ratio < 0.7 else (Color(1.0, 0.85, 0.35) if ratio < 1.0 else Color(1.0, 0.45, 0.40))

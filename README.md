@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.17** (prototyp: wyspy 1–8 z 10)
+**Aktualna wersja: 0.18** (pełna gra: 10 wysp)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,26 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.18 – pełna gra: 10 wysp
+- **Wyspa 9: Złote Wydmy.** Pustynia z wysokimi wydmami, zieloną oazą z palmami i kaktusami.
+  - Do zbudowania są kolejno: studnia, targ z kolorowymi markizami, karawanseraj i pałac kupca.
+  - Co kilka minut nadciąga **burza piaskowa**: żółta mgła, piasek leci poziomo, a postać idzie wolniej.
+  - Wokół oazy krąży **karawana wielbłądów** z kupcem.
+  - Po ukończeniu pałacu jego **złota kopuła błyszczy**, sypie iskrami i rzuca snop światła w niebo.
+  - Po ukończeniu pałacu pojawia się Kupiec. Od tej chwili co piąty zebrany surowiec dostajesz podwójnie.
+  - Nowe surowce: piaskowiec, złoto i klejnoty (twarde, 2 uderzenia).
+- **Wyspa 10: Wyspa Koronna (finał).** Brukowane drogi i królewskie dęby.
+  - Do zbudowania są kolejno: ratusz z wieżą zegarową, rynek z fontanną, sześć kamieniczek i pałac królewski ze złotą koroną.
+  - Budowle wymagają **surowców z całej podróży**: cegieł, szkła, sztabek, płótna, pereł i złota. Karta celu podpowiada, z której wyspy je przywieźć, a kafelki tych surowców pojawiają się w pasku, gdy są potrzebne.
+  - Nowy surowiec: marmur (twardy, 2 uderzenia).
+  - **Wielki finał** po ukończeniu pałacu:
+    - wszyscy mieszkańcy z wysp tańczą na rynku,
+    - nad pałacem strzelają fajerwerki, a z nieba sypie się konfetti,
+    - kamera pokazuje całe miasto,
+    - na koniec pojawia się ekran końcowy ze statystykami i przyciskiem „Graj dalej”.
+- **Naprawione wyglądy mieszkańców:** Kowal i Latarnik znów wyglądają jak powinni.
+- Czas gry jest zliczany. Doszło 7 nowych osiągnięć.
 
 ### 0.17
 - **Nowa wyspa 8: Wyspa Wiatrów.** Wietrzna łąka z klifami, sosnami wygiętymi przez wiatr i krążącymi mewami.

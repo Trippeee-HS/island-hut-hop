@@ -10,7 +10,7 @@ signal build_finished   # ostatni klocek całej budowli wylądował (czas na efe
 
 const Vox = preload("res://scripts/voxel.gd")
 
-const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły", "koral": "Koral", "muszle": "Muszle", "perly": "Perły", "granit": "Granit", "lod": "Lód", "szklo": "Szkło", "lupek": "Łupek", "piora": "Pióra", "plotno": "Płótno"}
+const ITEM_NAMES := {"drewno": "Drewno", "liscie": "Liście", "kamien": "Kamień", "glina": "Glina", "len": "Len", "deski": "Deski", "grzyby": "Grzyby", "ziola": "Zioła", "zywica": "Żywica", "ruda": "Ruda", "wegiel": "Węgiel", "sztabki": "Sztabki", "trzcina": "Trzcina", "piasek": "Piasek", "cegly": "Cegły", "koral": "Koral", "muszle": "Muszle", "perly": "Perły", "granit": "Granit", "lod": "Lód", "szklo": "Szkło", "lupek": "Łupek", "piora": "Pióra", "plotno": "Płótno", "piaskowiec": "Piaskowiec", "zloto": "Złoto", "klejnoty": "Klejnoty", "marmur": "Marmur"}
 
 var project_name := "Szałas"
 var stages := []          # [{name, cost: {item: n}, blocks: [{pos, color}]}]
@@ -67,6 +67,14 @@ func _ready() -> void:
 		"sailmaker": _define_sailmaker()
 		"windmill": _define_windmill()
 		"shipyard": _define_shipyard()
+		"well": _define_well()
+		"market": _define_market()
+		"caravanserai": _define_caravanserai()
+		"merchant_palace": _define_merchant_palace()
+		"town_hall": _define_town_hall()
+		"town_square": _define_town_square()
+		"houses": _define_houses()
+		"royal_palace": _define_royal_palace()
 		_: _define_shack()
 
 
@@ -1092,6 +1100,351 @@ func _define_shipyard() -> void:
 		{"name": "Pochylnia", "cost": {"drewno": 20, "lupek": 10}, "blocks": slip},
 		{"name": "Dźwig", "cost": {"drewno": 14, "liscie": 8}, "blocks": crane},
 		{"name": "Magazyn", "cost": {"plotno": 8, "piora": 6, "lupek": 8}, "blocks": store},
+	]
+
+
+# ---------- Wyspa 9: Złote Wydmy ----------
+
+const SAND_A := Color(0.90, 0.74, 0.48)
+const SAND_B := Color(0.84, 0.68, 0.42)
+const GOLD := Color(1.0, 0.80, 0.22)
+const GOLD2 := Color(0.95, 0.70, 0.15)
+const AWNINGS := [Color(0.85, 0.20, 0.25), Color(0.20, 0.55, 0.85), Color(0.95, 0.70, 0.15), Color(0.30, 0.65, 0.35)]
+
+
+func _sand(x: int, y: float, z: int) -> Color:
+	return SAND_A if (x + int(y) * 2 + z) % 3 != 0 else SAND_B
+
+
+# Studnia w oazie: okrągła cembrowina z piaskowca, daszek na słupkach, wiadro.
+func _define_well() -> void:
+	project_name = "Studnia"
+	half_ext = Vector2(1.5, 1.5)
+	half_size = 1.5
+	done_text = ["Studnia gotowa!", "Jest woda dla karawan. Teraz targ."]
+	var ring := []
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			if x == 0 and z == 0:
+				ring.append({"pos": Vector3(0, 0.0, 0), "color": Color(0.20, 0.45, 0.70)})   # woda
+				continue
+			for y in [0.5, 1.0]:
+				ring.append({"pos": Vector3(x, y - 0.25, z), "color": _sand(x, y, z)})
+	_sort_by_height(ring)
+	var roof := []
+	for x in [-1, 1]:
+		for y in [1.5, 2.5]:
+			roof.append({"pos": Vector3(x, y, 0), "color": Color(0.48, 0.33, 0.20)})
+	for x in range(-1, 2):
+		roof.append({"pos": Vector3(x, 3.5, 0), "color": Color(0.48, 0.33, 0.20)})
+		for z in [-1, 0, 1]:
+			roof.append({"pos": Vector3(x, 4.0, z), "color": AWNINGS[(x + z + 3) % 4]})
+	roof.append({"pos": Vector3(0, 2.5, 0), "color": Color(0.55, 0.40, 0.25)})   # wiadro
+	_sort_by_height(roof)
+	stages = [
+		{"name": "Cembrowina", "cost": {"piaskowiec": 16}, "blocks": ring},
+		{"name": "Daszek i kołowrót", "cost": {"drewno": 12, "liscie": 6}, "blocks": roof},
+	]
+
+
+# Targ: trzy kramy pod kolorowymi markizami, skrzynie z towarem i dzbany.
+func _define_market() -> void:
+	project_name = "Targ"
+	half_ext = Vector2(3.5, 2.0)
+	half_size = 3.5
+	done_text = ["Targ otwarty!", "Kupcy rozkładają towar. Teraz karawanseraj."]
+	var stalls := []
+	for sx in [-3, 0, 3]:
+		for y in [0.5]:
+			stalls.append({"pos": Vector3(sx, y, 0), "color": _sand(sx, y, 0)})
+			stalls.append({"pos": Vector3(sx, y, 1), "color": Color(0.55, 0.38, 0.22)})
+		for px in [sx - 1, sx + 1]:
+			for y in [0.5, 1.5, 2.5]:
+				stalls.append({"pos": Vector3(px, y, -1), "color": Color(0.48, 0.33, 0.20)})
+	_sort_by_height(stalls)
+	var awn := []
+	for i in 3:
+		var sx: int = [-3, 0, 3][i]
+		for x in range(sx - 1, sx + 2):
+			for z in [-1, 0, 1]:
+				awn.append({"pos": Vector3(x, 3.5 - z * 0.25, z), "color": AWNINGS[i] if (x + z) % 2 == 0 else Color(0.96, 0.94, 0.88)})
+	_sort_by_height(awn)
+	var goods := []
+	goods.append({"pos": Vector3(-3, 1.2, 0), "color": GOLD})
+	goods.append({"pos": Vector3(0, 1.2, 0), "color": Color(0.30, 0.75, 0.95)})
+	goods.append({"pos": Vector3(3, 1.2, 0), "color": Color(0.90, 0.40, 0.20)})
+	for x in [-2, 2]:
+		goods.append({"pos": Vector3(x, 0.5, 2), "color": Color(0.75, 0.45, 0.25)})   # dzbany
+	_sort_by_height(goods)
+	stages = [
+		{"name": "Kramy", "cost": {"drewno": 14, "piaskowiec": 10}, "blocks": stalls},
+		{"name": "Kolorowe markizy", "cost": {"liscie": 14, "drewno": 6}, "blocks": awn},
+		{"name": "Towary", "cost": {"zloto": 4, "klejnoty": 2}, "blocks": goods},
+	]
+
+
+# Karawanseraj: kwadratowy zajazd z dziedzińcem, łukowa brama, płaski dach z blankami.
+func _define_caravanserai() -> void:
+	project_name = "Karawanseraj"
+	half_ext = Vector2(4.0, 3.0)
+	half_size = 4.0
+	done_text = ["Karawanseraj gotowy!", "Karawany mają gdzie odpocząć. Teraz pałac kupca."]
+	var walls := []
+	for y in [0.5, 1.5, 2.5]:
+		for x in range(-4, 5):
+			for z in range(-3, 4):
+				if absi(x) != 4 and absi(z) != 3:
+					continue
+				if x == 0 and z == 3 and y < 2.0:
+					continue   # brama
+				walls.append({"pos": Vector3(x, y, z), "color": _sand(x, y, z)})
+	_sort_by_height(walls)
+	var court := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			court.append({"pos": Vector3(x, 0.05, z), "color": SAND_B.darkened(0.08) if (x + z) % 2 == 0 else SAND_A})
+	court.append({"pos": Vector3(0, 0.5, 0), "color": Color(0.20, 0.45, 0.70)})       # sadzawka
+	court.append({"pos": Vector3(-2, 0.5, -1), "color": Color(0.30, 0.60, 0.30)})     # palemka
+	court.append({"pos": Vector3(2, 0.5, -1), "color": Color(0.30, 0.60, 0.30)})
+	_sort_by_height(court)
+	var top := []
+	for x in range(-4, 5):
+		for z in range(-3, 4):
+			if (absi(x) == 4 or absi(z) == 3) and (x + z) % 2 == 0:
+				top.append({"pos": Vector3(x, 3.5, z), "color": _sand(x, 3, z)})   # blanki
+	top.append({"pos": Vector3(0, 2.5, 3), "color": AWNINGS[0]})   # łuk bramy
+	top.append({"pos": Vector3(-4, 4.5, -3), "color": Color(0.85, 0.20, 0.25)})
+	top.append({"pos": Vector3(4, 4.5, -3), "color": Color(0.20, 0.55, 0.85)})
+	_sort_by_height(top)
+	stages = [
+		{"name": "Mury", "cost": {"piaskowiec": 22}, "blocks": walls},
+		{"name": "Dziedziniec", "cost": {"piaskowiec": 10, "drewno": 10}, "blocks": court},
+		{"name": "Blanki i proporce", "cost": {"drewno": 10, "liscie": 10}, "blocks": top},
+	]
+
+
+# Pałac kupca: szeroki gmach z piaskowca, dwie wieżyczki i wielka złota kopuła (błyszczy po ukończeniu).
+func _define_merchant_palace() -> void:
+	project_name = "Pałac kupca"
+	half_ext = Vector2(4.5, 4.0)
+	half_size = 4.5
+	done_text = ["Pałac kupca ukończony!", ""]
+	var base := []
+	for x in range(-4, 5):
+		for z in range(-4, 5):
+			base.append({"pos": Vector3(x, 0.5, z), "color": _sand(x, 0, z)})
+	_sort_by_height(base)
+	var walls := []
+	for y in [1.5, 2.5, 3.5]:
+		for x in range(-3, 4):
+			for z in range(-3, 4):
+				if absi(x) != 3 and absi(z) != 3:
+					continue
+				var arch: bool = z == 3 and absi(x) <= 1 and y < 3.0
+				walls.append({"pos": Vector3(x, y, z), "color": Color(0.15, 0.12, 0.10) if arch else _sand(x, y, z)})
+	_sort_by_height(walls)
+	var towers := []
+	for tx in [-4, 4]:
+		for y in [1.5, 2.5, 3.5, 4.5, 5.5]:
+			towers.append({"pos": Vector3(tx, y, 4), "color": _sand(tx, y, 4)})
+		towers.append({"pos": Vector3(tx, 6.5, 4), "color": GOLD})
+	_sort_by_height(towers)
+	var dome := []
+	for layer in [[3, 4.5], [3, 5.5], [2, 6.5], [2, 7.5], [1, 8.5]]:
+		var r: int = layer[0]
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if Vector2(x, z).length() <= r + 0.3:
+					dome.append({"pos": Vector3(x, layer[1], z), "color": GOLD if (x + z) % 2 == 0 else GOLD2})
+	dome.append({"pos": Vector3(0, 9.5, 0), "color": Color(0.30, 0.75, 0.95)})   # klejnot na szczycie
+	_sort_by_height(dome)
+	stages = [
+		{"name": "Fundament", "cost": {"piaskowiec": 24}, "blocks": base},
+		{"name": "Mury i łuki", "cost": {"piaskowiec": 20, "drewno": 8}, "blocks": walls},
+		{"name": "Wieżyczki", "cost": {"piaskowiec": 14, "zloto": 6}, "blocks": towers},
+		{"name": "Złota kopuła", "cost": {"zloto": 12, "klejnoty": 5}, "blocks": dome},
+	]
+
+
+# ---------- Wyspa 10: Wyspa Koronna (finał) ----------
+
+const MARBLE_A := Color(0.94, 0.93, 0.90)
+const MARBLE_B := Color(0.86, 0.85, 0.84)
+const ROYAL := Color(0.45, 0.15, 0.55)
+const ROOF_BLUE := Color(0.22, 0.35, 0.65)
+
+
+func _marble(x: int, y: float, z: int) -> Color:
+	return MARBLE_A if (x * 2 + int(y) + z) % 3 != 0 else MARBLE_B
+
+
+# Ratusz: marmurowy gmach, wieża z zegarem, niebieski dach.
+func _define_town_hall() -> void:
+	project_name = "Ratusz"
+	half_ext = Vector2(3.0, 2.5)
+	half_size = 3.0
+	done_text = ["Ratusz gotowy!", "Burmistrz zaprasza na rynek."]
+	var base := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			base.append({"pos": Vector3(x, 0.5, z), "color": _marble(x, 0, z)})
+	for y in [1.5, 2.5]:
+		for x in range(-3, 4):
+			for z in range(-2, 3):
+				if absi(x) == 3 or absi(z) == 2:
+					var win: bool = z == 2 and absi(x) == 2 and y == 2.5
+					base.append({"pos": Vector3(x, y, z), "color": Color(0.70, 0.92, 0.98) if win else _marble(x, y, z)})
+	_sort_by_height(base)
+	var walls := []
+	for x in range(-3, 4):
+		for z in range(-2, 3):
+			walls.append({"pos": Vector3(x, 3.5, z), "color": Color(0.72, 0.38, 0.28) if (x + z) % 2 == 0 else Color(0.64, 0.32, 0.24)})
+	for x in range(-2, 3):
+		for z in range(-1, 2):
+			walls.append({"pos": Vector3(x, 4.5, z), "color": ROOF_BLUE})
+	_sort_by_height(walls)
+	var tower := []
+	for y in [5.5, 6.5, 7.5]:
+		for p in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1)]:
+			tower.append({"pos": Vector3(p.x, y, p.y), "color": _marble(int(p.x), y, int(p.y))})
+	tower.append({"pos": Vector3(0, 7.0, 1.6), "color": Color(0.98, 0.96, 0.90)})   # tarcza zegara
+	tower.append({"pos": Vector3(0, 8.5, 0), "color": ROOF_BLUE})
+	tower.append({"pos": Vector3(0, 9.5, 0), "color": GOLD})
+	_sort_by_height(tower)
+	stages = [
+		{"name": "Marmurowe mury", "cost": {"marmur": 16, "kamien": 10}, "blocks": base},
+		{"name": "Ceglane gzymsy i dach", "cost": {"cegly": 8, "drewno": 10}, "blocks": walls},
+		{"name": "Wieża z zegarem", "cost": {"marmur": 8, "szklo": 6, "sztabki": 4}, "blocks": tower},
+	]
+
+
+# Rynek: bruk, fontanna z marmuru (tryska po ukończeniu), kramy z płóciennymi daszkami.
+func _define_town_square() -> void:
+	project_name = "Rynek z fontanną"
+	half_ext = Vector2(2.0, 2.0)
+	half_size = 2.0
+	done_text = ["Rynek gotowy!", "Fontanna tryska. Teraz domy mieszkańców."]
+	var paving := []
+	for x in range(-5, 6):
+		for z in range(-5, 6):
+			if Vector2(x, z).length() < 5.6:
+				paving.append({"pos": Vector3(x, 0.05, z), "color": Color(0.62, 0.60, 0.58) if (x + z) % 2 == 0 else Color(0.55, 0.54, 0.52)})
+	paving.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).length() < Vector2(b.pos.x, b.pos.z).length())
+	var fountain := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			if absi(x) == 2 or absi(z) == 2:
+				fountain.append({"pos": Vector3(x, 0.5, z), "color": _marble(x, 0, z)})
+			else:
+				fountain.append({"pos": Vector3(x, 0.3, z), "color": Color(0.35, 0.65, 0.90)})
+	fountain.append({"pos": Vector3(0, 1.0, 0), "color": MARBLE_A})
+	fountain.append({"pos": Vector3(0, 2.0, 0), "color": MARBLE_B})
+	fountain.append({"pos": Vector3(0, 2.6, 0), "color": Color(0.80, 0.70, 0.95)})   # perłowa kula
+	_sort_by_height(fountain)
+	var stalls := []
+	for corner in [Vector2(-4, -3), Vector2(4, -3), Vector2(-4, 3), Vector2(4, 3)]:
+		for y in [0.5, 1.5]:
+			stalls.append({"pos": Vector3(corner.x, y, corner.y), "color": Color(0.48, 0.33, 0.20)})
+		stalls.append({"pos": Vector3(corner.x, 2.5, corner.y), "color": AWNINGS[int(corner.x + corner.y + 8) % 4]})
+	_sort_by_height(stalls)
+	stages = [
+		{"name": "Bruk", "cost": {"kamien": 20}, "blocks": paving},
+		{"name": "Marmurowa fontanna", "cost": {"marmur": 12, "perly": 4}, "blocks": fountain},
+		{"name": "Kramy z daszkami", "cost": {"drewno": 12, "plotno": 8}, "blocks": stalls},
+	]
+
+
+# Domy mieszkańców: sześć kolorowych kamieniczek w rzędzie (po dwie na etap).
+func _define_houses() -> void:
+	project_name = "Domy mieszkańców"
+	half_ext = Vector2(6.0, 2.0)
+	half_size = 6.0
+	done_text = ["Domy gotowe!", "Mieszkańcy mają gdzie zamieszkać. Ostatni: pałac!"]
+	var fronts := [Color(0.95, 0.80, 0.55), Color(0.70, 0.85, 0.95), Color(0.95, 0.70, 0.70), Color(0.75, 0.90, 0.70), Color(0.95, 0.90, 0.70), Color(0.85, 0.75, 0.95)]
+	var roofs := [Color(0.72, 0.36, 0.26), ROOF_BLUE, Color(0.35, 0.50, 0.30)]
+	stages = []
+	var costs := [{"drewno": 16, "cegly": 8}, {"drewno": 14, "szklo": 6}, {"kamien": 12, "plotno": 6}]
+	var names := ["Domy 1 i 2", "Domy 3 i 4", "Domy 5 i 6"]
+	for st in 3:
+		var blocks := []
+		for h in 2:
+			var idx: int = st * 2 + h
+			var cx: int = -5 + idx * 2
+			for y in [0.5, 1.5, 2.5]:
+				for x in [cx, cx + 1]:
+					for z in [-1, 0, 1]:
+						if z != 1 and x != cx and x != cx + 1:
+							continue
+						var win: bool = z == 1 and y == 1.5 and x == cx + 1
+						var door: bool = z == 1 and y < 1.0 and x == cx
+						blocks.append({"pos": Vector3(x, y, z), "color": Color(0.70, 0.92, 0.98) if win else (Color(0.40, 0.27, 0.15) if door else fronts[idx])})
+			for x in [cx, cx + 1]:
+				for z in [-1, 0, 1]:
+					blocks.append({"pos": Vector3(x, 3.5, z), "color": roofs[idx % 3]})
+				blocks.append({"pos": Vector3(x, 4.5, 0), "color": roofs[idx % 3].darkened(0.1)})
+		_sort_by_height(blocks)
+		stages.append({"name": names[st], "cost": costs[st], "blocks": blocks})
+
+
+# Pałac królewski: marmurowe mury, cztery wieże z flagami, szklane okna i złota korona na szczycie.
+func _define_royal_palace() -> void:
+	project_name = "Pałac królewski"
+	half_ext = Vector2(6.0, 5.0)
+	half_size = 6.0
+	done_text = ["Pałac ukończony!", ""]
+	var base := []
+	for x in range(-6, 7):
+		for z in range(-5, 6):
+			base.append({"pos": Vector3(x, 0.5, z), "color": _marble(x, 0, z)})
+	for x in range(-2, 3):
+		base.append({"pos": Vector3(x, 0.5, 6), "color": MARBLE_B})   # schody
+	_sort_by_height(base)
+	var walls := []
+	for y in [1.5, 2.5, 3.5, 4.5]:
+		for x in range(-5, 6):
+			for z in range(-4, 5):
+				if absi(x) != 5 and absi(z) != 4:
+					continue
+				var gate: bool = z == 4 and absi(x) <= 1 and y < 3.0
+				var brick: bool = int(y) == 4
+				walls.append({"pos": Vector3(x, y, z), "color": Color(0.20, 0.15, 0.12) if gate else (Color(0.72, 0.36, 0.26) if brick else _marble(x, y, z))})
+	_sort_by_height(walls)
+	var towers := []
+	for t in [Vector2(-5, -4), Vector2(5, -4), Vector2(-5, 4), Vector2(5, 4)]:
+		for y in [5.5, 6.5, 7.5, 8.5]:
+			for d in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+				towers.append({"pos": Vector3(t.x + d.x - 0.5, y, t.y + d.y - 0.5), "color": _marble(int(t.x), y, int(t.y))})
+		towers.append({"pos": Vector3(t.x, 9.5, t.y), "color": Color(0.30, 0.31, 0.36)})   # iglica (metal)
+	_sort_by_height(towers)
+	var windows := []
+	for x in [-3, 3]:
+		for y in [2.5, 3.5]:
+			windows.append({"pos": Vector3(x, y, 4.05), "color": Color(0.70, 0.92, 0.98)})
+	for t in [Vector2(-5, -4), Vector2(5, -4), Vector2(-5, 4), Vector2(5, 4)]:
+		windows.append({"pos": Vector3(t.x, 10.5, t.y), "color": ROYAL})                    # flagi z płótna
+		windows.append({"pos": Vector3(t.x + 0.6, 10.5, t.y), "color": ROYAL.lightened(0.2)})
+	for x in range(-4, 5):
+		for z in range(-3, 4):
+			windows.append({"pos": Vector3(x, 5.5, z), "color": ROOF_BLUE if (x + z) % 2 == 0 else ROOF_BLUE.darkened(0.1)})
+	_sort_by_height(windows)
+	var crown := []
+	for x in range(-2, 3):
+		for z in range(-2, 3):
+			if absi(x) == 2 or absi(z) == 2:
+				crown.append({"pos": Vector3(x, 6.5, z), "color": GOLD})
+				if (x + z) % 2 == 0:
+					crown.append({"pos": Vector3(x, 7.5, z), "color": GOLD2})
+	crown.append({"pos": Vector3(0, 7.0, 2.1), "color": Color(0.85, 0.15, 0.25)})   # rubin
+	crown.append({"pos": Vector3(0, 7.0, -2.1), "color": Color(0.30, 0.75, 0.95)})  # szafir
+	crown.append({"pos": Vector3(2.1, 7.0, 0), "color": Color(0.95, 0.95, 1.0)})    # perła
+	crown.append({"pos": Vector3(-2.1, 7.0, 0), "color": Color(0.95, 0.95, 1.0)})
+	_sort_by_height(crown)
+	stages = [
+		{"name": "Marmurowy fundament", "cost": {"marmur": 24, "kamien": 12}, "blocks": base},
+		{"name": "Mury z ceglanym gzymsem", "cost": {"marmur": 22, "cegly": 10}, "blocks": walls},
+		{"name": "Cztery wieże", "cost": {"marmur": 16, "sztabki": 8}, "blocks": towers},
+		{"name": "Okna, dach i sztandary", "cost": {"szklo": 10, "plotno": 10}, "blocks": windows},
+		{"name": "Złota korona", "cost": {"zloto": 10, "perly": 6}, "blocks": crown},
 	]
 
 

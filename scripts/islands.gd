@@ -237,12 +237,73 @@ const ISLANDS := {
 			"where": {"len": "zetnij go nożem na łące"}}],
 		"site_done": ["Stocznia gotowa!", "Na pochylni czeka szkielet większej łodzi."],
 		"all_done": ["Wyspa Wiatrów ukończona!", "Nagroda Żaglomistrza: większa łódź płynie 2× szybciej na wszystkie wyspy."],
-		"next_hint": "Wróć łodzią na wcześniejsze wyspy albo rozwijaj ulepszenia. Wyspa 9 wkrótce.",
+		"next_hint": "Wejdź na pomost i popłyń na wyspę 9: Złote Wydmy.",
+	},
+	9: {
+		"name": "Złote Wydmy",
+		"seed": 9393,
+		"radius": 40.0,
+		"coast": [2.0, 5, 0.7],
+		"sand_band": 2.0,
+		"grass": [Color(0.94, 0.80, 0.52), Color(0.89, 0.74, 0.46)],   # piasek pustyni
+		"side": Color(0.80, 0.64, 0.40),
+		"pier_dir": Vector2(0.0, 1.0),
+		# wydmy: wysokie, piaszczyste pagórki (nie da się po nich chodzić); przy nich żyły złota i klejnoty
+		"peaks": [[Vector2(-26, -14), 8.0, 5], [Vector2(26, -10), 9.0, 6], [Vector2(-22, 20), 6.0, 4], [Vector2(25, 24), 6.0, 4], [Vector2(-8, -34), 6.0, 4], [Vector2(15, -32), 6.5, 5]],
+		"peak_colors": [Color(0.93, 0.78, 0.48), Color(0.88, 0.72, 0.42), Color(0.96, 0.84, 0.56)],
+		# oaza: staw z palmami i zieloną trawą wokół
+		"ponds": [[Vector2(0, -4), 4.5]],
+		"oasis": [Vector2(0, -4), 9.5],
+		"sandstorm": true,
+		"caravan": true,
+		"sun": Color(1.0, 0.88, 0.70),
+		"start_pos": Vector3(0, 0, 24),
+		"chest_pos": Vector3(-3, 0, 27),
+		"sites": [
+			{"id": "well", "project": "well", "pos": Vector3(8, 0, 3)},
+			{"id": "market", "project": "market", "pos": Vector3(-12, 0, 12)},
+			{"id": "caravanserai", "project": "caravanserai", "pos": Vector3(14, 0, 16)},
+			{"id": "palace", "project": "merchant_palace", "pos": Vector3(0, 0, -21)},
+		],
+		"goals": ["well", "market", "caravanserai", "palace"],
+		"resources": [["big_tree", 2, ""], ["big_rock", 2, ""], ["gold", 8, "cliff"], ["gem", 5, "cliff"], ["tree", 16, ""], ["rock", 14, ""], ["bush", 8, ""]],
+		"items": ["drewno", "liscie", "piaskowiec", "zloto", "klejnoty"],
+		"site_done": ["Pałac kupca ukończony!", "Złota kopuła błyszczy w słońcu."],
+		"all_done": ["Złote Wydmy ukończone!", "Nagroda Kupca: co piąty zebrany surowiec dostajesz podwójnie."],
+		"next_hint": "Wejdź na pomost i popłyń na wyspę 10: Wyspa Koronna. To już finał!",
+	},
+	10: {
+		"name": "Wyspa Koronna",
+		"seed": 1010,
+		"radius": 45.0,
+		"coast": [1.8, 6, 0.2],
+		"sand_band": 1.4,
+		"grass": [Color(0.42, 0.72, 0.32), Color(0.36, 0.66, 0.28)],
+		"pier_dir": Vector2(0.3, 0.95),
+		"peaks": [[Vector2(37, -14), 6.0, 4], [Vector2(-37, 8), 6.0, 4], [Vector2(-20, -36), 5.0, 4]],
+		# brukowane drogi: pomost → rynek → ratusz / domy / pałac
+		"roads": [[Vector2(12, 38), Vector2(6, 12)], [Vector2(6, 12), Vector2(-10, 18)], [Vector2(6, 12), Vector2(-18, 2)], [Vector2(6, 12), Vector2(4, -17)]],
+		"flowers": 0.12,
+		"start_pos": Vector3(8, 0, 26),
+		"chest_pos": Vector3(12, 0, 22),
+		"sites": [
+			{"id": "hall", "project": "town_hall", "pos": Vector3(-12, 0, 20)},
+			{"id": "square", "project": "town_square", "pos": Vector3(6, 0, 8)},
+			{"id": "houses", "project": "houses", "pos": Vector3(-22, 0, -2)},
+			{"id": "palace", "project": "royal_palace", "pos": Vector3(4, 0, -25)},
+		],
+		"goals": ["hall", "square", "houses", "palace"],
+		"resources": [["big_tree", 3, ""], ["big_rock", 3, ""], ["marble", 12, ""], ["tree", 22, ""], ["rock", 14, ""]],
+		# na wyspie: drewno, kamień, marmur; reszta przywożona z poprzednich wysp (pokazuje się, gdy jest potrzebna)
+		"items": ["drewno", "kamien", "marmur"],
+		"site_done": ["Pałac ukończony!", "Wyspa Koronna jest twoja!"],
+		"all_done": ["Wyspa Koronna ukończona!", "Wszyscy mieszkańcy przypływają świętować!"],
+		"next_hint": "Koniec podróży! Możesz pływać po wszystkich wyspach i dalej budować.",
 	},
 }
 
 # Wyspy, które pokazujemy jako „wkrótce” na mapie rejsów.
-const COMING := {9: "Złote Wydmy"}
+const COMING := {}
 
 
 static func get_island(id: int) -> Dictionary:
