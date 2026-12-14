@@ -2,7 +2,7 @@
 
 Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wyspy i na każdej stawiasz coraz większą budowlę: od szałasu do miasta.
 
-**Aktualna wersja: 0.20** (pełna gra: 10 wysp)
+**Aktualna wersja: 0.21** (pełna gra: 10 wysp)
 
 ## Instalacja na telefonie z automatycznymi aktualizacjami (Obtainium)
 
@@ -52,6 +52,16 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 | `apk/` | Gotowe pliki APK kolejnych wersji |
 
 ## Historia wersji
+
+### 0.21
+- Duże odświeżenie grafiki: nowe niebo, łagodny bloom, cieniowanie wokselów, cienie chmur, kołysanie roślin na wietrze i efekt miniatury (rozmycie tła).
+- Cykl dnia i nocy: wschody, zachody, nocą świecące okna, latarki i latarnia postaci, świetliki.
+- Pogoda: przelotny deszcz na zielonych wyspach i poranna mgła.
+- Woda: odbicie nieba i migoczące błyski słońca; piana przy pływaniu, chlapnięcie przy wejściu do wody, ślad za łodzią.
+- Kurz spod stóp, motyle i ptaki krążące nad wyspą.
+- Rysowane ikonki surowców zamiast kolorowych kwadratów.
+- Ustawienia: jakość grafiki „Ładna” / „Szybka” (dla słabszych telefonów).
+- Poprawki: drzewo nie rośnie już w rynku na wyspie 10; komunikat o płetwach nie pojawia się przy wydmach na wyspie 9.
 
 ### 0.20
 - **Płynne przewijanie palcem** w oknach rejsu, ulepszeń, osiągnięć i plecaka.

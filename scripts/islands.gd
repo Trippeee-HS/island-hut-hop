@@ -288,7 +288,7 @@ const ISLANDS := {
 		"chest_pos": Vector3(12, 0, 22),
 		"sites": [
 			{"id": "hall", "project": "town_hall", "pos": Vector3(-12, 0, 20)},
-			{"id": "square", "project": "town_square", "pos": Vector3(6, 0, 8)},
+			{"id": "square", "project": "town_square", "pos": Vector3(6, 0, 8), "clear": 6.2},
 			{"id": "houses", "project": "houses", "pos": Vector3(-22, 0, -2)},
 			{"id": "palace", "project": "royal_palace", "pos": Vector3(4, 0, -25)},
 		],

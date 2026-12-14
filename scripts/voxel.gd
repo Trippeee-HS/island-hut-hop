@@ -33,17 +33,12 @@ static var _ghost: StandardMaterial3D
 static var _xray: ShaderMaterial
 
 
-static func mat(color: Color) -> StandardMaterial3D:
-	var key := color.to_html()
-	if not _mats.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.roughness = 0.9
-		if color.a < 0.999:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-		_mats[key] = m
-	return _mats[key]
+const Gfx = preload("res://scripts/gfx.gd")
+
+
+# Materiał klocka: wspólny shader z grafiki (miękkie cienie, wiatr, chmury, nocne światła).
+static func mat(color: Color) -> Material:
+	return Gfx.voxel_mat(color)
 
 
 # Płaski kolor bez cieni, zawsze na wierzchu (paski postępu).

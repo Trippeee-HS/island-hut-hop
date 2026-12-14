@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Island Hut Hop"
-config/version="0.20"
+config/version="0.21"
 config/icon="res://icon.png"
 boot_splash/bg_color=Color(0.043, 0.122, 0.227, 1)
 boot_splash/image="res://splash.png"

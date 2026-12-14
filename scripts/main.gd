@@ -10,6 +10,7 @@ const Hud = preload("res://scripts/hud.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Islands = preload("res://scripts/islands.gd")
 const Helper = preload("res://scripts/helper.gd")
+const Gfx = preload("res://scripts/gfx.gd")
 const CHEST_CAP := 30              # pojemność skrzynki pomocnika
 
 const MAX_FLAGS := {"plecak": "bag_max", "narzedzia": "tools_max", "buty": "boots_max", "pletwy": "fins_max", "pomocnik": "helper_max"}
@@ -92,7 +93,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.20"
+const GAME_VERSION := "0.21"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -190,6 +191,7 @@ uniform bool gl_compat = false;
 uniform float island_r = 11.0;
 uniform vec3 shallow : source_color = vec3(0.28, 0.86, 0.86);
 uniform vec3 deep : source_color = vec3(0.04, 0.33, 0.68);
+global uniform float g_night;
 varying vec3 wpos;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -207,6 +209,13 @@ void fragment() {
 	vec3 col = mix(deep, shallow, max(near_island * 0.75, exp(-thick * 0.7)));
 	float ripples = sin(wpos.x * 2.1 + TIME * 1.7) * sin(wpos.z * 1.7 - TIME * 1.3);
 	col += vec3(0.05) * smoothstep(0.6, 1.0, ripples);
+	// odbicie nieba pod kątem (fresnel) i migoczące błyski słońca na falach
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	col = mix(col, vec3(0.75, 0.88, 1.0), fres * 0.35);
+	vec2 g = floor(wpos.xz * 3.0);
+	float h = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
+	float tw = smoothstep(0.985, 1.0, h) * (0.5 + 0.5 * sin(TIME * 4.0 + h * 50.0));
+	EMISSION = vec3(1.0, 0.97, 0.85) * tw * 1.2 * (1.0 - g_night);
 	float foam = smoothstep(0.55, 0.0, thick) * (0.65 + 0.35 * sin(TIME * 2.5 + dist * 4.0));
 	ALBEDO = mix(col, vec3(1.0), clamp(foam, 0.0, 1.0));
 	ALPHA = mix(0.86, 0.97, foam);
@@ -217,7 +226,7 @@ void fragment() {
 
 var inventory := {"drewno": 0, "liscie": 0, "kamien": 0, "glina": 0, "len": 0, "deski": 0, "grzyby": 0, "ziola": 0, "zywica": 0, "ruda": 0, "wegiel": 0, "sztabki": 0, "trzcina": 0, "piasek": 0, "cegly": 0, "koral": 0, "muszle": 0, "perly": 0, "granit": 0, "lod": 0, "szklo": 0, "lupek": 0, "piora": 0, "plotno": 0, "piaskowiec": 0, "zloto": 0, "klejnoty": 0, "marmur": 0}
 var levels := {"plecak": 0, "narzedzia": 0, "buty": 0, "pletwy": 0, "pomocnik": 0}
-var settings := {"sound": 0.8, "music": 0.5, "fps": 60, "zoom": 1.0}
+var settings := {"sound": 0.8, "music": 0.5, "fps": 60, "zoom": 1.0, "gfx": "high"}
 var boat_repaired := false
 var island := 1                 # aktualna wyspa
 var cfg := {}                   # dane aktualnej wyspy (islands.gd)
@@ -234,6 +243,13 @@ var _craft_cd := 0.0
 var _gps_site := false
 var _giant_mushrooms := []
 var _env: Environment
+var _sun: DirectionalLight3D
+var _tilt: CameraAttributesPractical
+var _lantern: OmniLight3D
+var _fireflies: CPUParticles3D
+var _dust: CPUParticles3D
+var _foam: CPUParticles3D
+var _wake: CPUParticles3D
 var _rock := {}                 # komórki gór (nie da się po nich chodzić)
 var _locked_nodes := {}        # id budowli -> złoża odsłaniane po jej zbudowaniu (np. ruda przy kopalni)
 var _wheel: Node3D              # koło młyna wodnego (obraca się)
@@ -292,6 +308,8 @@ var _gps := []                  # strzałki "GPS" na ziemi
 func _ready() -> void:
 	UPGRADES = _build_upgrades()
 	_load_settings()
+	Gfx.high = settings.get("gfx", "high") == "high"
+	Gfx.init_globals()
 	sfx = Sfx.new()
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sfx)
@@ -335,6 +353,19 @@ func _ready() -> void:
 	player.position = cfg.get("start_pos", Vector3(0, 0, 4))
 	player.rotation.y = PI
 	add_child(player)
+	player.add_child(_lantern)
+	# kurz spod stóp i piana przy pływaniu
+	_dust = _fx_particles(Color(0.85, 0.78, 0.62, 0.7), 14, 0.6, 0.16, 0.6, Vector3(0, 0.6, 0))
+	_dust.position = Vector3(0, 0.08, -0.2)
+	player.add_child(_dust)
+	_foam = _fx_particles(Color(0.95, 0.98, 1.0, 0.85), 22, 0.8, 0.2, 1.0, Vector3.ZERO)
+	_foam.position = Vector3(0, -0.55, 0)
+	_foam.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	_foam.emission_ring_axis = Vector3.UP
+	_foam.emission_ring_radius = 0.55
+	_foam.emission_ring_inner_radius = 0.4
+	_foam.emission_ring_height = 0.05
+	player.add_child(_foam)
 
 	camera = Camera3D.new()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
@@ -498,6 +529,7 @@ func _make_environment() -> void:
 		env.fog_density = float(cfg.fog)
 		env.background_color = cfg.get("sky", Color(0.10, 0.34, 0.46))
 		env.ambient_light_color = Color(0.85, 0.95, 0.90)
+	Gfx.setup_environment(env, cfg)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -507,7 +539,15 @@ func _make_environment() -> void:
 	sun.shadow_enabled = true
 	sun.light_color = cfg.get("sun", Color.WHITE)
 	add_child(sun)
+	_sun = sun
 	_env = env
+	_tilt = Gfx.make_miniature(we)
+	# latarka postaci: zapala się o zmroku
+	_lantern = OmniLight3D.new()
+	_lantern.light_color = Color(1.0, 0.78, 0.45)
+	_lantern.omni_range = 7.5
+	_lantern.light_energy = 0.0
+	_lantern.position = Vector3(0, 2.2, 0)
 
 
 func _make_island() -> void:
@@ -613,7 +653,7 @@ func _make_island() -> void:
 
 
 # Wiele klocków jednym wywołaniem rysowania (szybko na telefonie).
-func _add_multimesh(items: Array, shadows: bool) -> void:
+func _add_multimesh(items: Array, shadows: bool, decor := false) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -624,10 +664,7 @@ func _add_multimesh(items: Array, shadows: bool) -> void:
 		mm.set_instance_color(i, items[i][1])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.95
-	mmi.material_override = m
+	mmi.material_override = Gfx.multimesh_mat(decor)
 	if not shadows:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
@@ -1584,7 +1621,7 @@ func _make_decor() -> void:
 		for k in 3:
 			items.append(_decor(p + Vector3(_rng.randf_range(-0.7, 0.7), h + 0.55, _rng.randf_range(-0.7, 0.7)), Vector3(0.18, 0.08, 0.18), rot, Color(0.98, 0.96, 0.92)))
 		_giant_mushrooms.append(p)
-	_add_multimesh(items, false)
+	_add_multimesh(items, false, true)
 
 
 # Laguna atolu (wyspa 6). Z noise=true brzeg jest lekko poszarpany (tylko przy budowie terenu).
@@ -1929,6 +1966,7 @@ func _process(delta: float) -> void:
 		_lantern_light.light_energy = 1.7 + sin(_t * 2.2) * 0.4
 	if not in_title:
 		stats["play_time"] = float(stats.get("play_time", 0.0)) + delta
+	_update_daylight(delta)
 	_update_storm(delta)
 	_update_caravan(delta)
 	if _beam:
@@ -1945,6 +1983,8 @@ func _process(delta: float) -> void:
 		player.animate(delta, false)
 		return
 	if _traveling:
+		if _wake:
+			_wake.position = _boat.position + Vector3(0, -0.55, 0)
 		player.position = _boat.position + Vector3(0, 0.25, 0)
 		player.animate(delta, false)
 		_follow_camera(delta)
@@ -1960,7 +2000,11 @@ func _process(delta: float) -> void:
 	player.swimming = in_water
 	if in_water and not _was_in_water:
 		sfx.play("splash")
+		_burst(player.position + Vector3(0, -0.4, 0), Color(0.92, 0.97, 1.0, 0.9), 26, 3.5)
 	_was_in_water = in_water
+	if _dust:
+		_dust.emitting = moving and not in_water and Gfx.high
+		_foam.emitting = moving and in_water
 	if moving:
 		_work_target = null
 		var dir := Vector3(input.x, 0, input.y)
@@ -2002,12 +2046,27 @@ func _follow_camera(delta: float) -> void:
 		return
 	camera.global_basis = _cam_follow_basis
 	camera.position = camera.position.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
+	Gfx.focus_miniature(_tilt, camera.position.distance_to(focus))
 	if _shake > 0.0:
 		_shake = maxf(_shake - delta, 0.0)
 		camera.position += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), 0) * _shake * 0.35
 
 
 var _walk_acc := 0.0
+
+
+func _blocked_reason(p: Vector3) -> String:
+	if _rock.has(Vector2i(roundi(p.x), roundi(p.z))):
+		return ""   # wydma, góra, klif: po prostu nie da się wejść
+	if _in_stream(p):
+		if cfg.stream.get("frozen", false):
+			return "Lód jest za cienki. Przeprawisz się kolejką linową."
+		return "Nurt jest za silny. Przejdziesz dopiero po moście."
+	if _on_land(p):
+		return ""
+	if levels.pletwy < _upg("pletwy").values.size() - 1:
+		return "Za daleko! Ulepsz płetwy, by pływać dalej."
+	return "Dalej jest otwarte morze."
 
 
 func _move_player(step: Vector3) -> void:
@@ -2017,11 +2076,11 @@ func _move_player(step: Vector3) -> void:
 			player.position = next
 			_walk_acc += axis.length()
 		elif _far_warn_cd <= 0.0:
-			_far_warn_cd = 5.0
-			if levels.pletwy < _upg("pletwy").values.size() - 1:
-				hud.show_toast("Za daleko! Ulepsz płetwy, by pływać dalej.")
-			else:
-				hud.show_toast("Dalej jest otwarte morze.")
+			# powód blokady: o płetwach mówimy tylko na granicy pływania w morzu
+			var why := _blocked_reason(next)
+			if why != "":
+				_far_warn_cd = 5.0
+				hud.show_toast(why)
 	if _walk_acc >= 10.0:
 		stat_add("walked", int(_walk_acc))
 		_walk_acc -= int(_walk_acc)
@@ -2622,6 +2681,267 @@ func _make_gulls() -> void:
 		_gulls.append([g, _rng.randf_range(0.25, 0.45) * (1 if i % 2 == 0 else -1)])
 
 
+# ---------- Drobne efekty (kurz, piana, chlapnięcia, ślad łodzi) ----------
+
+func _fx_particles(col: Color, amount: int, life: float, size: float, vel: float, grav: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = life
+	p.emitting = false
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.gravity = grav
+	p.initial_velocity_min = vel * 0.5
+	p.initial_velocity_max = vel
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(size, size, size)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mesh.material = mat
+	p.mesh = mesh
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	g.colors = PackedColorArray([col, Color(col.r, col.g, col.b, 0.0)])
+	p.color_ramp = g
+	p.local_coords = false
+	return p
+
+
+# Jednorazowy rozprysk (wejście do wody, wodowanie).
+func _burst(pos: Vector3, col: Color, amount: int, vel: float) -> void:
+	var b := _fx_particles(col, amount, 0.8, 0.16, vel, Vector3(0, -9, 0))
+	b.one_shot = true
+	b.explosiveness = 1.0
+	b.spread = 50.0
+	b.position = pos
+	add_child(b)
+	b.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(b.queue_free)
+
+
+# ---------- Dzień i noc ----------
+
+var _sky_cd := 0.0
+var _rain: CPUParticles3D
+var _rain_t := 90.0
+var _raining := false
+
+
+# Pora doby płynie cały czas (zapisywana w statystykach, więc trwa też po rejsie).
+func _update_daylight(delta: float) -> void:
+	if _sun == null or _env == null:
+		return
+	var ph: float = fposmod(float(stats.get("day", 0.22)) + delta / Gfx.DAY_LEN, 1.0)
+	stats["day"] = ph
+	var v: Array = Gfx.day_values(ph)
+	var tint: Color = cfg.get("sun", Color.WHITE)
+	var dim: float = 0.75 if _raining else 1.0
+	_sun.light_color = v[0] * tint
+	_sun.light_energy = v[1] * dim
+	_env.ambient_light_color = v[2]
+	_env.ambient_light_energy = v[3]
+	var night: float = v[5]
+	RenderingServer.global_shader_parameter_set("g_night", night)
+	# słońce wędruje po niebie: nisko o świcie i zachodzie, wysoko w południe; nocą księżyc stoi wyżej
+	var day_arc: float = clampf(ph / 0.76, 0.0, 1.0)
+	var elev: float = lerpf(18.0, 62.0, sin(day_arc * PI))
+	if night > 0.5:
+		elev = 50.0
+	_sun.rotation_degrees = Vector3(-elev, -35.0 + (ph - 0.4) * 90.0, 0)
+	# niebo odświeżane rzadziej (oszczędza telefon)
+	_sky_cd -= delta
+	if _sky_cd <= 0.0 and _env.sky:
+		_sky_cd = 0.5
+		var sm: ProceduralSkyMaterial = _env.sky.sky_material
+		var base: Color = cfg.get("sky", Color(0.25, 0.52, 0.85))
+		var top: Color = base.lerp(v[4], 0.55) * (0.8 if _raining else 1.0)
+		sm.sky_top_color = top
+		sm.sky_horizon_color = top.lerp(Color(1.0, 0.82, 0.70) if night < 0.5 and (ph < 0.12 or ph > 0.62) else Color(0.85, 0.92, 1.0), 0.55)
+		sm.ground_horizon_color = sm.sky_horizon_color
+	# poranna mgła: gęstnieje o świcie, rozwiewa się przed południem (nie w burzy piaskowej)
+	var mist: float = 0.0
+	if island in [1, 2, 3, 5, 6, 8, 10]:
+		mist = clampf(1.0 - absf(ph - 0.04) / 0.12, 0.0, 1.0) if ph < 0.5 else clampf(1.0 - absf(ph - 1.04) / 0.12, 0.0, 1.0)
+	if not _storm_on:
+		var base_fog: float = float(cfg.get("fog", 0.0))
+		var dens: float = base_fog + mist * 0.016
+		_env.fog_enabled = dens > 0.001
+		_env.fog_density = dens
+		var fc: Color = Color(cfg.get("fog_color", Color(0.70, 0.80, 0.78))) if cfg.has("fog") else Color(0.92, 0.90, 0.88)
+		if mist > 0.0 and cfg.has("fog"):
+			fc = fc.lerp(Color(0.92, 0.90, 0.88), mist)
+		_env.fog_light_color = fc * lerpf(1.0, 0.45, night)
+	# latarka postaci i świetliki nocą
+	if _lantern:
+		_lantern.light_energy = night * 1.8
+	if island in [1, 2, 3, 5] and Gfx.high:
+		if _fireflies == null and night > 0.3:
+			_fireflies = _make_fireflies()
+		if _fireflies:
+			_fireflies.emitting = night > 0.5
+	_update_rain(delta)
+	_update_critters(delta, night)
+
+
+# ---------- Życie: motyle w dzień, ptaki krążące nad wyspą ----------
+
+var _butterflies: CPUParticles3D
+var _birds: Array = []
+var _birds_t := 0.0
+
+
+func _update_critters(delta: float, night: float) -> void:
+	if not Gfx.high or in_title:
+		return
+	if island in [1, 2, 3, 5, 8, 10]:
+		if _butterflies == null:
+			_butterflies = _make_butterflies()
+		_butterflies.emitting = night < 0.3 and not _raining
+	if _birds.is_empty() and island != 7:
+		for i in 3:
+			_birds.append(_make_bird(i))
+	_birds_t += delta
+	for i in _birds.size():
+		var b: Node3D = _birds[i]
+		b.visible = night < 0.6 and not _raining
+		var r: float = 16.0 + i * 3.0
+		var a: float = _birds_t * (0.22 + i * 0.03) + i * 2.1
+		var center := Vector3(player.position.x * 0.5, 9.0 + i * 1.2 + sin(_birds_t * 0.6 + i) * 0.8, player.position.z * 0.5)
+		b.position = center + Vector3(cos(a), 0, sin(a)) * r
+		b.rotation.y = -a
+		var flap: float = sin(_birds_t * 9.0 + i) * 0.6
+		b.get_child(0).rotation.z = flap
+		b.get_child(1).rotation.z = -flap
+
+
+func _make_bird(i: int) -> Node3D:
+	var b := Node3D.new()
+	var col := Color(0.95, 0.95, 0.95) if i % 2 == 0 else Color(0.25, 0.25, 0.28)
+	for side in [-1, 1]:
+		var pivot := Node3D.new()
+		var w := Vox.cube(col, Vector3(0.35 * side, 0, 0), Vector3(0.7, 0.06, 0.28))
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(w)
+		b.add_child(pivot)
+	var body := Vox.cube(col, Vector3.ZERO, Vector3(0.18, 0.16, 0.5))
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.add_child(body)
+	add_child(b)
+	return b
+
+
+func _make_butterflies() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 10
+	p.lifetime = 8.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(10, 0.6, 10)
+	p.position = Vector3(0, 1.0, 0)
+	p.direction = Vector3(1, 0.3, 0)
+	p.spread = 180.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.4
+	p.initial_velocity_max = 0.9
+	p.angular_velocity_min = -90.0
+	p.angular_velocity_max = 90.0
+	p.particle_flag_rotate_y = true
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.2
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.22, 0.16)
+	mesh.orientation = PlaneMesh.FACE_Y
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material = mat
+	p.mesh = mesh
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.15, 0.85, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	p.color_ramp = g
+	var cols := Gradient.new()
+	cols.offsets = PackedFloat32Array([0.0, 0.33, 0.66, 1.0])
+	cols.colors = PackedColorArray([Color(1.0, 0.85, 0.25), Color(1.0, 1.0, 1.0), Color(0.55, 0.75, 1.0), Color(1.0, 0.55, 0.30)])
+	cols.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	p.color_initial_ramp = cols
+	player.add_child(p)
+	return p
+
+
+func _make_fireflies() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 5.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(12, 1.0, 12)
+	p.position = Vector3(0, 1.2, 0)
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.1
+	p.initial_velocity_max = 0.4
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.08, 0.08, 0.08)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 1.0, 0.55)
+	mat.emission_enabled = true
+	mat.emission = Color(0.9, 1.0, 0.4)
+	mat.emission_energy_multiplier = 3.0
+	mesh.material = mat
+	p.mesh = mesh
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	p.color_ramp = g
+	player.add_child(p)
+	return p
+
+
+# Deszcz na zielonych wyspach: co kilka minut przelotna ulewa (ciemniejsze niebo, krople, szum).
+func _update_rain(delta: float) -> void:
+	if not island in [1, 2, 3, 5, 8, 10] or in_title:
+		return
+	_rain_t -= delta
+	if _rain_t > 0.0:
+		return
+	_raining = not _raining
+	_rain_t = randf_range(35.0, 50.0) if _raining else randf_range(200.0, 320.0)
+	if _raining:
+		if _rain == null:
+			_rain = CPUParticles3D.new()
+			_rain.amount = 500 if Gfx.high else 200
+			_rain.lifetime = 0.9
+			_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+			_rain.emission_box_extents = Vector3(16, 0.5, 16)
+			_rain.position = Vector3(2, 12, 0)
+			_rain.direction = Vector3(-0.15, -1, 0)
+			_rain.spread = 3.0
+			_rain.gravity = Vector3(0, -20, 0)
+			_rain.initial_velocity_min = 10.0
+			_rain.initial_velocity_max = 13.0
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(0.03, 0.45, 0.03)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Color(0.75, 0.85, 1.0, 0.55)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mesh.material = mat
+			_rain.mesh = mesh
+			player.add_child(_rain)
+		_rain.emitting = true
+		hud.show_toast("Zaczyna padać deszcz.")
+	elif _rain:
+		_rain.emitting = false
+
+
 # ---------- Wyspa 9: burza piaskowa, karawana, złota kopuła ----------
 
 var _storm_on := false
@@ -3141,6 +3461,10 @@ func _near_any_site(p: Vector3, margin: float) -> bool:
 			he = sites[sd.id].half_ext
 		if absf(p.x - sd.pos.x) < he.x + margin and absf(p.z - sd.pos.z) < he.y + margin:
 			return true
+		# szerszy plac wokół budowli (np. bruk rynku): bez drzew, skał i dekoracji
+		var clear: float = float(sd.get("clear", 0.0))
+		if clear > 0.0 and Vector2(p.x - sd.pos.x, p.z - sd.pos.z).length() < clear + margin * 0.5:
+			return true
 	return false
 
 
@@ -3659,6 +3983,13 @@ func sail_to(dest: int) -> void:
 	player.rotation.y = _boat.rotation.y
 	save_game()
 	sfx.play("splash", 0.0)
+	# piana i ślad za łodzią
+	_wake = _fx_particles(Color(0.95, 0.98, 1.0, 0.9), 60, 1.4, 0.22, 1.2, Vector3.ZERO)
+	_wake.position = _boat.position + Vector3(0, -0.5, 0)
+	_wake.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_wake.emission_box_extents = Vector3(0.6, 0.05, 0.6)
+	add_child(_wake)
+	_wake.emitting = true
 	var out := _boat_home + Vector3(_pier_dir.x, 0, _pier_dir.y) * 20.0
 	var tw := create_tween()
 	var spd: float = 0.5 if int(stats.get("big_boat", 0)) > 0 else 1.0   # większa łódź: 2× szybciej
@@ -3779,6 +4110,10 @@ func apply_settings() -> void:
 	sfx.music_volume = float(settings.music)
 	sfx.apply_volumes()
 	Engine.max_fps = int(settings.fps)
+	# jakość grafiki: „szybka” wyłącza blask, efekt miniatury, wiatr, cienie chmur i świetliki
+	Gfx.apply_quality(settings.get("gfx", "high") == "high")
+	if _env:
+		_env.glow_enabled = Gfx.high
 
 
 func save_settings() -> void:
@@ -3796,6 +4131,7 @@ func _load_settings() -> void:
 		settings.sound = clampf(float(data.get("sound", 0.8)), 0.0, 1.0)
 		settings.music = clampf(float(data.get("music", 0.5)), 0.0, 1.0)
 		settings.fps = 30 if int(data.get("fps", 60)) == 30 else 60
+		settings.gfx = "low" if str(data.get("gfx", "high")) == "low" else "high"
 
 
 func save_game() -> void:
@@ -3868,7 +4204,8 @@ func _load_game(data: Dictionary) -> void:
 		if int(data.get("save_version", 1)) < 3:
 			_migrate_levels_v3()
 		for k in data.get("stats", {}):
-			stats[k] = int(data.stats[k])
+			# pora doby i czas gry są ułamkowe; reszta to liczniki
+			stats[k] = float(data.stats[k]) if k in ["day", "play_time"] else int(data.stats[k])
 		achievements = []
 		for a in data.get("achievements", []):
 			achievements.append(str(a))

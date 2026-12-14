@@ -2,6 +2,8 @@
 # menu (zapis, nowa gra, wyjście), ustawienia i ekran podróży.
 extends CanvasLayer
 
+const Icons = preload("res://scripts/icons.gd")
+
 const Joystick = preload("res://scripts/joystick.gd")
 const ITEMS := ["drewno", "liscie", "kamien", "glina", "len", "deski", "grzyby", "ziola", "zywica", "ruda", "wegiel", "sztabki", "trzcina", "piasek", "cegly", "koral", "muszle", "perly", "granit", "lod", "szklo", "lupek", "piora", "plotno", "piaskowiec", "zloto", "klejnoty", "marmur"]
 
@@ -251,13 +253,12 @@ func _build_top() -> void:
 		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(hb)
 		var icon := Panel.new()
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.custom_minimum_size = Vector2(18, 18)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var isb := _box(main.ITEM_COLORS[item], 6, 0)
-		isb.border_color = Color(1, 1, 1, 0.55)
-		isb.set_border_width_all(2)
-		icon.add_theme_stylebox_override("panel", isb)
+		icon.custom_minimum_size = Vector2(24, 24)
+		icon.add_theme_stylebox_override("panel", _icon_box(item))
 		hb.add_child(icon)
 		var l := _label(24)
 		hb.add_child(l)
@@ -293,7 +294,8 @@ func _build_top() -> void:
 		hb.add_theme_constant_override("separation", 6)
 		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon := Panel.new()
-		icon.custom_minimum_size = Vector2(18, 18)
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.custom_minimum_size = Vector2(24, 24)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(icon)
@@ -397,9 +399,10 @@ func open_bag() -> void:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 8)
 		var icon := Panel.new()
-		icon.custom_minimum_size = Vector2(22, 22)
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.custom_minimum_size = Vector2(30, 30)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		icon.add_theme_stylebox_override("panel", _box(main.ITEM_COLORS[item], 6, 0))
+		icon.add_theme_stylebox_override("panel", _icon_box(item))
 		line.add_child(icon)
 		var l := _label(26, "%s %d/%d" % [main.ITEM_NAMES[item], n, cap])
 		if n >= cap:
@@ -1099,7 +1102,7 @@ func _build_menu() -> void:
 
 
 func _build_settings() -> void:
-	_settings_panel = _center_panel(600, 760)
+	_settings_panel = _center_panel(600, 900)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	_settings_panel.add_child(col)
@@ -1139,6 +1142,24 @@ func _build_settings() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(hint)
 
+	col.add_child(_label(28, "Grafika"))
+	var gfx_row := HBoxContainer.new()
+	gfx_row.add_theme_constant_override("separation", 16)
+	col.add_child(gfx_row)
+	for q in ["high", "low"]:
+		var gb := _button("Ładna" if q == "high" else "Szybka", func():
+			main.settings.gfx = q
+			main.apply_settings()
+			_refresh_gfx_buttons())
+		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gfx_row.add_child(gb)
+		_gfx_buttons[q] = gb
+	var ghint := _label(20, "„Szybka” wyłącza blask, rozmycie miniatury, wiatr, cienie chmur i świetliki – dla słabszych telefonów.")
+	ghint.modulate.a = 0.75
+	ghint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(ghint)
+	_refresh_gfx_buttons()
+
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer)
@@ -1156,6 +1177,14 @@ func _slider(value: float) -> HSlider:
 	s.value = value
 	s.custom_minimum_size = Vector2(0, 56)
 	return s
+
+
+var _gfx_buttons := {}
+func _refresh_gfx_buttons() -> void:
+	for q in _gfx_buttons:
+		var on: bool = str(main.settings.get("gfx", "high")) == q
+		_gfx_buttons[q].add_theme_stylebox_override("normal", _box(Color(0.25, 0.70, 0.35) if on else Color(0.20, 0.47, 0.80), 16, 10))
+		_gfx_buttons[q].text = ("✓ " if on else "") + ("Ładna" if q == "high" else "Szybka")
 
 
 func _refresh_fps_buttons() -> void:
@@ -1428,7 +1457,7 @@ func refresh() -> void:
 			var done := have >= need
 			r.label.text = "%s %d/%d%s" % [main.ITEM_NAMES[item], have, need, " ✓" if done else ""]
 			r.label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.60) if done else Color.WHITE)
-			r.icon.add_theme_stylebox_override("panel", _box(main.ITEM_COLORS[item], 5, 0))
+			r.icon.add_theme_stylebox_override("panel", _icon_box(item))
 	_goal_flow.visible = not rows.is_empty()
 	# podpowiedź: dymek na dole, tylko gdy się zmienia
 	if goal.note != _last_note:
@@ -1478,3 +1507,13 @@ func _refresh_upgrades() -> bool:
 		r.button.disabled = not ok
 		r.button.text = "Zatrudnij" if u.id == "pomocnik" and lvl == 0 else "Ulepsz"
 	return any_affordable
+
+
+# Rysowana ikonka surowca jako tło panelu (pikselowa, bez rozmycia).
+var _icon_boxes := {}
+func _icon_box(item: String) -> StyleBoxTexture:
+	if not _icon_boxes.has(item):
+		var sb := StyleBoxTexture.new()
+		sb.texture = Icons.icon(item)
+		_icon_boxes[item] = sb
+	return _icon_boxes[item]
