@@ -46,7 +46,7 @@ vec2 pick_layer(vec3 q, bool ground) {
 	else h = (q.r - q.g) / ch + 4.0;
 	h *= 60.0;
 	if (sat > 0.62 && mx > 0.9) return vec2(6.0, 0.25);          // jaskrawe: złoto, postać, kwiaty
-	if (h >= 65.0 && h < 175.0) return ground ? vec2(0.0, 1.0) : vec2(5.0, 0.9);
+	if (h >= 65.0 && h < 175.0) return ground ? vec2(0.0, 0.6) : vec2(5.0, 0.9);
 	if (h >= 175.0 && h < 265.0) return mx > 0.72 ? vec2(6.0, 0.7) : vec2(2.0, 0.55);
 	if (h >= 36.0 && h < 65.0 && mx > 0.72 && sat < 0.55) return vec2(3.0, 0.9);
 	if (h >= 14.0 && h < 65.0) return ground ? vec2(1.0, 0.9) : vec2(4.0, 0.85);
@@ -88,6 +88,11 @@ void fragment() {
 		vec3 p = wpos + (mode == 1 ? vec3(0.5, 0.0, 0.5) : vec3(0.0));
 		bool top = an.y > max(an.x, an.z);
 		vec2 uv = top ? p.xz : (an.x > an.z ? vec2(p.z, -p.y) : vec2(p.x, -p.y));
+		// teren: każdy klocek ma wzór przesunięty losowo (bez powtarzającej się kratki)
+		if (mode == 1) {
+			vec2 cell = floor(p.xz);
+			uv += vec2(hash(cell), hash(cell + vec2(17.3, 5.1)));
+		}
 		vec2 lay = pick_layer(c, mode == 1);
 		if (mode == 1 && !top && lay.x == 0.0) {
 			// bok klocka trawy: zielona grzywka u góry, niżej ziemia
@@ -97,11 +102,14 @@ void fragment() {
 				c = vec3(0.55, 0.42, 0.28);
 				lay = vec2(1.0, 0.9);
 			} else {
-				lay = vec2(0.0, 1.0);
+				lay = vec2(0.0, 0.6);
 			}
 		}
 		vec3 t = texture(detail, vec3(uv, lay.x)).rgb;
-		c *= mix(vec3(1.0), t * 2.0, lay.y);
+		// z daleka detal słabnie (nie migocze przy ruchu kamery)
+		float dist = length(wpos - CAMERA_POSITION_WORLD);
+		float near_k = 1.0 - smoothstep(9.0, 24.0, dist);
+		c *= mix(vec3(1.0), t * 2.0, lay.y * mix(0.3, 1.0, near_k));
 	}
 	ao *= mix(0.78, 1.0, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0));
 	// obwódka krawędzi klocka (stała szerokość w pikselach): klocki budynków i postaci są czytelniejsze
