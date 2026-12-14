@@ -57,6 +57,7 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 - **Przewijane okno rejsu.** Lista 10 wysp przewija się palcem, a po otwarciu sama ustawia się na wyspie, na której stoisz. Przycisk „Zostań na wyspie” jest zawsze widoczny.
 - **Przewijane okno ulepszeń.** Na niższych ekranach ostatnie ulepszenie nie jest już ucięte, a przycisk „Zamknij” zostaje na dole.
 - Poprawka odporności wczytywania starszych zapisów.
+- **Karawana na Złotych Wydmach omija budowle.** Chodzi wyznaczoną trasą: od oazy pod bramę karawanseraju, przed targ i z powrotem, omijając budynki, drzewa i skały.
 
 ### 0.18 – pełna gra: 10 wysp
 - **Wyspa 9: Złote Wydmy.** Pustynia z wysokimi wydmami, zieloną oazą z palmami i kaktusami.

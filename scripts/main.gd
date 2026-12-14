@@ -2665,18 +2665,66 @@ func _camel() -> Node3D:
 	return n
 
 
+# Trasa karawany: oaza → brama karawanseraju → przed targiem → z powrotem, wyznaczona po siatce wyspy
+# (ta sama co dla robota), więc omija budowle, drzewa i skały.
+var _caravan_path := PackedVector3Array()
+var _caravan_cum := PackedFloat32Array()
+var _caravan_d := 0.0
+
+
+func _build_caravan_path() -> void:
+	var stops := [Vector3(cfg.oasis[0].x, 0, cfg.oasis[0].y + 10.0)]
+	if sites.has("caravanserai"):
+		var cs: Node3D = sites["caravanserai"]
+		stops.append(cs.position + Vector3(0, 0, cs.half_ext.y + 2.2))
+	if sites.has("market"):
+		var mk: Node3D = sites["market"]
+		stops.append(mk.position + Vector3(0, 0, mk.half_ext.y + 2.4))
+	stops.append(Vector3(cfg.oasis[0].x - 9.0, 0, cfg.oasis[0].y + 2.0))
+	var pts := PackedVector3Array()
+	for k in stops.size():
+		var a: Vector3 = stops[k]
+		var b: Vector3 = stops[(k + 1) % stops.size()]
+		pts.append(a)
+		for q in find_path(a, b):
+			pts.append(Vector3(q.x, 0, q.y))
+	# wygładzenie narożników (średnia z sąsiadami)
+	var smooth := PackedVector3Array()
+	for k in pts.size():
+		smooth.append((pts[(k - 1 + pts.size()) % pts.size()] + pts[k] * 2.0 + pts[(k + 1) % pts.size()]) / 4.0)
+	_caravan_path = smooth
+	_caravan_cum = PackedFloat32Array([0.0])
+	for k in range(1, smooth.size() + 1):
+		_caravan_cum.append(_caravan_cum[k - 1] + smooth[k - 1].distance_to(smooth[k % smooth.size()]))
+
+
+func _caravan_point(d: float) -> Array:
+	var total: float = _caravan_cum[_caravan_cum.size() - 1]
+	d = fposmod(d, total)
+	var k := _caravan_cum.bsearch(d) - 1
+	k = clampi(k, 0, _caravan_path.size() - 1)
+	var a := _caravan_path[k]
+	var b := _caravan_path[(k + 1) % _caravan_path.size()]
+	var seg: float = maxf(_caravan_cum[k + 1] - _caravan_cum[k], 0.001)
+	return [a.lerp(b, (d - _caravan_cum[k]) / seg), b - a]
+
+
 func _update_caravan(delta: float) -> void:
-	if not cfg.get("caravan", false) or _caravan == null:
+	if not cfg.get("caravan", false) or _caravan == null or _astar == null:
 		return
-	_caravan_a += delta * 0.035
-	var c: Vector2 = cfg.oasis[0]
+	if _caravan_path.is_empty():
+		_build_caravan_path()
+		if _caravan_path.size() < 2:
+			return
+	_caravan_d += delta * 0.55
 	for i in _caravan.get_child_count():
-		var a := _caravan_a - i * 0.13
-		var r := 15.5
-		var p := c + Vector2(cos(a), sin(a)) * r
+		var pd: Array = _caravan_point(_caravan_d - i * 2.3)
 		var node: Node3D = _caravan.get_child(i)
-		node.position = Vector3(p.x, absf(sin(_t * 4.0 + i)) * 0.06, p.y)
-		node.rotation.y = -a   # przodem w kierunku marszu
+		var p: Vector3 = pd[0]
+		var dir: Vector3 = pd[1]
+		node.position = Vector3(p.x, absf(sin(_t * 4.0 + i)) * 0.06, p.z)
+		if dir.length() > 0.01:
+			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), clampf(delta * 4.0, 0.0, 1.0))
 		for leg in node.get_children():
 			if leg.name.begins_with("leg"):
 				leg.rotation.x = sin(_t * 4.0 + leg.position.z * 3.0) * 0.4
