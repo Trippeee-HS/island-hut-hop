@@ -2,6 +2,7 @@
 extends Node3D
 
 const Vox = preload("res://scripts/voxel.gd")
+const Gfx = preload("res://scripts/gfx.gd")
 # Kolor metalu narzędzi wg poziomu: kamień, miedź, żelazo, stal, kryształ
 const TOOL_COLORS := [Color(0.62, 0.62, 0.64), Color(0.80, 0.50, 0.28), Color(0.78, 0.78, 0.82), Color(0.55, 0.65, 0.85), Color(0.45, 0.95, 1.0)]
 # Zamach dla każdego narzędzia: kąt ręki w uderzeniu i w pełnym zamachu
@@ -24,6 +25,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	Vox.textured = false
 	_model = Node3D.new()
 	add_child(_model)
 	var skin := Color(1.0, 0.82, 0.65)
@@ -35,24 +37,47 @@ func _ready() -> void:
 		var leg := Node3D.new()
 		leg.position = Vector3(sx, 0.55, 0)
 		leg.add_child(Vox.cube(pants, Vector3(0, -0.27, 0), Vector3(0.24, 0.55, 0.26)))
+		# buty z jaśniejszą podeszwą
+		leg.add_child(Vox.cube(Color(0.36, 0.22, 0.12), Vector3(0, -0.47, 0.03), Vector3(0.26, 0.16, 0.32)))
+		leg.add_child(Vox.cube(Color(0.20, 0.13, 0.08), Vector3(0, -0.54, 0.03), Vector3(0.27, 0.03, 0.33)))
 		_model.add_child(leg)
 		_legs.append(leg)
 
 	_model.add_child(Vox.cube(shirt, Vector3(0, 0.86, 0), Vector3(0.56, 0.6, 0.34)))
 	_model.add_child(Vox.cube(skin, Vector3(0, 1.42, 0), Vector3(0.48, 0.48, 0.48)))
 	_model.add_child(Vox.cube(hair, Vector3(0, 1.69, -0.02), Vector3(0.52, 0.12, 0.52)))
+	# włosy z tyłu i po bokach, grzywka
+	_model.add_child(Vox.cube(hair, Vector3(0, 1.5, -0.235), Vector3(0.5, 0.36, 0.06)))
+	for sx in [-0.245, 0.245]:
+		_model.add_child(Vox.cube(hair, Vector3(sx, 1.56, -0.06), Vector3(0.04, 0.24, 0.36)))
+	_model.add_child(Vox.cube(hair, Vector3(-0.1, 1.6, 0.235), Vector3(0.3, 0.08, 0.04)))
+	# oczy: białko i źrenica, brwi, nos, usta, rumieńce
 	for ex in [-0.1, 0.1]:
-		_model.add_child(Vox.cube(Color(0.1, 0.1, 0.1), Vector3(ex, 1.46, 0.245), Vector3(0.08, 0.1, 0.02)))
+		_model.add_child(Vox.cube(Color(0.98, 0.98, 0.98), Vector3(ex, 1.46, 0.243), Vector3(0.11, 0.1, 0.02)))
+		_model.add_child(Vox.cube(Color(0.12, 0.10, 0.10), Vector3(ex + 0.015, 1.455, 0.25), Vector3(0.06, 0.08, 0.02)))
+		_model.add_child(Vox.cube(hair, Vector3(ex, 1.53, 0.245), Vector3(0.12, 0.03, 0.02)))
+		_model.add_child(Vox.cube(Color(1.0, 0.62, 0.55), Vector3(ex * 1.6, 1.36, 0.243), Vector3(0.07, 0.04, 0.02)))
+	_model.add_child(Vox.cube(skin.darkened(0.06), Vector3(0, 1.39, 0.255), Vector3(0.06, 0.08, 0.04)))
+	_model.add_child(Vox.cube(Color(0.55, 0.25, 0.22), Vector3(0, 1.31, 0.243), Vector3(0.12, 0.03, 0.02)))
+	# kołnierz, pasek z klamrą, kieszeń, szelki plecaka
+	_model.add_child(Vox.cube(shirt.lightened(0.15), Vector3(0, 1.15, 0.0), Vector3(0.5, 0.05, 0.36)))
+	_model.add_child(Vox.cube(Color(0.30, 0.20, 0.12), Vector3(0, 0.6, 0.0), Vector3(0.58, 0.07, 0.36)))
+	_model.add_child(Vox.cube(Color(0.95, 0.80, 0.30), Vector3(0, 0.6, 0.185), Vector3(0.09, 0.07, 0.02)))
+	_model.add_child(Vox.cube(shirt.darkened(0.15), Vector3(0.12, 0.98, 0.175), Vector3(0.12, 0.1, 0.02)))
+	for sx in [-0.17, 0.17]:
+		_model.add_child(Vox.cube(Color(0.45, 0.32, 0.18), Vector3(sx, 0.9, 0.175), Vector3(0.06, 0.5, 0.02)))
 
 	_arm_l = Node3D.new()
 	_arm_l.position = Vector3(-0.37, 1.1, 0)
-	_arm_l.add_child(Vox.cube(shirt, Vector3(0, -0.23, 0), Vector3(0.18, 0.5, 0.22)))
+	_arm_l.add_child(Vox.cube(shirt, Vector3(0, -0.2, 0), Vector3(0.18, 0.42, 0.22)))
+	_arm_l.add_child(Vox.cube(skin, Vector3(0, -0.47, 0), Vector3(0.16, 0.14, 0.18)))
 	_model.add_child(_arm_l)
 
 	# Prawa ręka z narzędziem
 	_arm = Node3D.new()
 	_arm.position = Vector3(0.37, 1.1, 0)
-	_arm.add_child(Vox.cube(shirt, Vector3(0, -0.23, 0), Vector3(0.18, 0.5, 0.22)))
+	_arm.add_child(Vox.cube(shirt, Vector3(0, -0.2, 0), Vector3(0.18, 0.42, 0.22)))
+	_arm.add_child(Vox.cube(skin, Vector3(0, -0.47, 0), Vector3(0.16, 0.14, 0.18)))
 	_model.add_child(_arm)
 	_build_tools()
 	use_tool("axe")
@@ -60,6 +85,7 @@ func _ready() -> void:
 	_backpack = Vox.cube(Color(0.55, 0.40, 0.22), Vector3.ZERO)
 	_model.add_child(_backpack)
 	set_bag_level(0)
+	Vox.textured = true
 
 
 var _xray_on := false
@@ -133,7 +159,7 @@ func set_bag_level(level: int) -> void:
 
 
 func set_tool_level(level: int) -> void:
-	var m := Vox.mat(TOOL_COLORS[clampi(level, 0, TOOL_COLORS.size() - 1)])
+	var m := Gfx.voxel_mat(TOOL_COLORS[clampi(level, 0, TOOL_COLORS.size() - 1)], false)
 	for part in _metal:
 		part.material_override = m
 

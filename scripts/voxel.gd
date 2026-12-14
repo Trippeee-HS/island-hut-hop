@@ -37,8 +37,12 @@ const Gfx = preload("res://scripts/gfx.gd")
 
 
 # Materiał klocka: wspólny shader z grafiki (miękkie cienie, wiatr, chmury, nocne światła).
+# textured = false: bez tekstur (postacie, robot) – tylko gładki kolor z obwódką krawędzi.
+static var textured := true
+
+
 static func mat(color: Color) -> Material:
-	return Gfx.voxel_mat(color)
+	return Gfx.voxel_mat(color, textured)
 
 
 # Płaski kolor bez cieni, zawsze na wierzchu (paski postępu).

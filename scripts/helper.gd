@@ -26,6 +26,7 @@ var _carry_cube: MeshInstance3D
 
 
 func _ready() -> void:
+	Vox.textured = false
 	_body = Node3D.new()
 	add_child(_body)
 	var shell := Color(0.78, 0.84, 0.90)
@@ -60,6 +61,7 @@ func _ready() -> void:
 	tag.outline_modulate = Color(0.04, 0.06, 0.10, 0.95)
 	tag.position = Vector3(0, 1.95, 0)
 	add_child(tag)
+	Vox.textured = true
 
 
 func carry_max() -> int:

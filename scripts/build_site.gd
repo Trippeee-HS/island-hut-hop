@@ -1585,6 +1585,121 @@ func _define_shack() -> void:
 
 # ---------- Logika ----------
 
+# ---------- Drobiazgi przy gotowym budynku ----------
+# Beczki, skrzynie, doniczki, worki, drewno na opał i latarenki stoją tuż przy ścianach
+# (w pasie, którego postać i tak nie przekracza), nigdy przy wejściu.
+var _props: Node3D
+
+
+func _dress() -> void:
+	if _props:
+		_props.queue_free()
+		_props = null
+	if not solid or built_top < 3.0:
+		return
+	var walls := {}
+	var floor_cells := {}
+	var mn := Vector2(INF, INF)
+	var mx := Vector2(-INF, -INF)
+	for st in stages:
+		for b in st.blocks:
+			var bp: Vector3 = b.pos
+			if absf(bp.y - 0.5) < 0.1:
+				floor_cells[Vector2i(roundi(bp.x), roundi(bp.z))] = true
+			var bc: Color = b.color
+			if absf(bp.y - 1.5) < 0.1 and bc.get_luminance() > 0.2:   # ciemne klocki to drzwi/łuki
+				walls[Vector2i(roundi(bp.x), roundi(bp.z))] = true
+				mn = Vector2(minf(mn.x, bp.x), minf(mn.y, bp.z))
+				mx = Vector2(maxf(mx.x, bp.x), maxf(mx.y, bp.z))
+	if walls.is_empty():
+		return
+	_props = Node3D.new()
+	add_child(_props)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(project + str(position.round()))
+	var gap := 0.18
+	var sides := [
+		[Vector2(1, 0), mx.x], [Vector2(-1, 0), mn.x], [Vector2(0, 1), mx.y], [Vector2(0, -1), mn.y]]
+	var kind_i := rng.randi() % 6
+	for sd in sides:
+		var nrm: Vector2 = sd[0]
+		var edge: float = sd[1]
+		# pas między ścianą a granicą kolizji
+		var limit: float = (half_ext.x if nrm.x != 0 else half_ext.y) + 0.4
+		var off: float = absf(edge) + 0.5 + gap
+		if off + 0.2 > limit + 0.05:
+			continue
+		var last := -99
+		for k in range(-12, 13):
+			var cell := Vector2i(roundi(edge), k) if nrm.x != 0 else Vector2i(k, roundi(edge))
+			if not walls.has(cell) or k - last < 2 or rng.randf() > 0.6:
+				continue
+			# nie obok wejścia: sąsiad wzdłuż ściany (w obrębie budynku) musi być ścianą
+			var lo: float = mn.y if nrm.x != 0 else mn.x
+			var hi: float = mx.y if nrm.x != 0 else mx.x
+			var ok := true
+			for dk in [-1, 1]:
+				var kk: int = k + dk
+				if kk < roundi(lo) or kk > roundi(hi):
+					continue
+				var nb := Vector2i(cell.x, kk) if nrm.x != 0 else Vector2i(kk, cell.y)
+				if not walls.has(nb):
+					ok = false
+			if not ok:
+				continue
+			last = k
+			var along := Vector3(0, 0, k) if nrm.x != 0 else Vector3(k, 0, 0)
+			var pos := along + Vector3(nrm.x, 0, nrm.y) * off
+			# stoi na posadzce/fundamencie, jeśli jest pod nią
+			var under := Vector2i(roundi(pos.x), roundi(pos.z))
+			if floor_cells.has(under) and not walls.has(under):
+				pos.y = 1.0
+			var prop := _prop(kind_i % 6, rng)
+			kind_i += 1 + rng.randi() % 2
+			prop.position = pos
+			prop.rotation.y = atan2(nrm.x, nrm.y)
+			_props.add_child(prop)
+
+
+func _prop(kind: int, rng: RandomNumberGenerator) -> Node3D:
+	var n := Node3D.new()
+	var wood := Color(0.58, 0.40, 0.22)
+	match kind:
+		0:   # beczka z obręczami
+			n.add_child(Vox.cube(wood, Vector3(0, 0.22, 0), Vector3(0.32, 0.44, 0.32)))
+			for y in [0.08, 0.36]:
+				n.add_child(Vox.cube(Color(0.35, 0.35, 0.38), Vector3(0, y, 0), Vector3(0.34, 0.04, 0.34)))
+			n.add_child(Vox.cube(wood.darkened(0.2), Vector3(0, 0.45, 0), Vector3(0.26, 0.02, 0.26)))
+		1:   # skrzynia z ramą
+			n.add_child(Vox.cube(Color(0.70, 0.52, 0.30), Vector3(0, 0.17, 0), Vector3(0.34, 0.34, 0.34)))
+			n.add_child(Vox.cube(Color(0.48, 0.32, 0.18), Vector3(0, 0.17, 0.0), Vector3(0.36, 0.06, 0.36)))
+			n.add_child(Vox.cube(Color(0.48, 0.32, 0.18), Vector3(0, 0.33, 0.0), Vector3(0.36, 0.03, 0.36)))
+		2:   # doniczka z kwiatami
+			n.add_child(Vox.cube(Color(0.80, 0.45, 0.30), Vector3(0, 0.1, 0), Vector3(0.26, 0.2, 0.26)))
+			n.add_child(Vox.cube(Color(0.30, 0.55, 0.25), Vector3(0, 0.27, 0), Vector3(0.24, 0.14, 0.24)))
+			var fc: Color = [Color(1.0, 0.85, 0.2), Color(1.0, 0.5, 0.7), Color(0.95, 0.3, 0.3), Color(0.7, 0.5, 1.0)][rng.randi() % 4]
+			for f in [Vector3(-0.06, 0.37, 0.05), Vector3(0.07, 0.39, -0.04), Vector3(0.0, 0.41, 0.07)]:
+				n.add_child(Vox.cube(fc, f, Vector3(0.08, 0.06, 0.08)))
+		3:   # worki
+			n.add_child(Vox.cube(Color(0.88, 0.80, 0.62), Vector3(-0.04, 0.15, 0), Vector3(0.3, 0.3, 0.26)))
+			n.add_child(Vox.cube(Color(0.70, 0.55, 0.35), Vector3(-0.04, 0.32, 0), Vector3(0.12, 0.06, 0.12)))
+			n.add_child(Vox.cube(Color(0.84, 0.76, 0.58), Vector3(0.1, 0.1, 0.08), Vector3(0.22, 0.2, 0.2)))
+		4:   # stos drewna na opał
+			for i in 3:
+				n.add_child(Vox.cube(Color(0.55, 0.36, 0.2) if i % 2 == 0 else Color(0.48, 0.31, 0.17), Vector3(-0.1 + i * 0.1, 0.07, 0), Vector3(0.1, 0.12, 0.34)))
+			for i in 2:
+				n.add_child(Vox.cube(Color(0.52, 0.34, 0.19), Vector3(-0.05 + i * 0.1, 0.18, 0), Vector3(0.1, 0.11, 0.34)))
+			n.add_child(Vox.cube(Color(0.86, 0.72, 0.52), Vector3(0, 0.18, 0.175), Vector3(0.2, 0.08, 0.01)))
+		_:   # latarenka na słupku (nocą świeci)
+			n.add_child(Vox.cube(Color(0.30, 0.28, 0.28), Vector3(0, 0.45, 0), Vector3(0.07, 0.9, 0.07)))
+			n.add_child(Vox.cube(Color(0.25, 0.24, 0.24), Vector3(0, 0.92, 0), Vector3(0.2, 0.04, 0.2)))
+			n.add_child(Vox.cube(Color(1.0, 0.85, 0.45), Vector3(0, 1.02, 0), Vector3(0.14, 0.16, 0.14)))
+			n.add_child(Vox.cube(Color(0.25, 0.24, 0.24), Vector3(0, 1.12, 0), Vector3(0.2, 0.04, 0.2)))
+	for c in n.get_children():
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return n
+
+
 func is_complete() -> bool:
 	return stage >= stages.size()
 
@@ -1652,7 +1767,9 @@ func _process(delta: float) -> void:
 		_announce = false
 		var done := create_tween()
 		done.tween_interval(0.4)
-		done.tween_callback(func(): build_finished.emit())
+		done.tween_callback(func():
+			_dress()
+			build_finished.emit())
 	var mi: MeshInstance3D = entry[0]
 	var info: Dictionary = entry[1]
 	if not is_instance_valid(mi):
@@ -1734,6 +1851,7 @@ func restore(p_stage: int, p_delivered: Dictionary) -> void:
 		_reveal(false)
 	else:
 		_update_plot()
+		_dress()
 	_update_label()
 
 

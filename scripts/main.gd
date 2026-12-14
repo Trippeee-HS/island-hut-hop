@@ -926,7 +926,13 @@ const NPC_NAMES := {2: "Stolarz", 3: "Zielarka", 4: "Kowal", 5: "Młynarz", 6: "
 
 
 # Wygląd mieszkańca wyspy (numer wyspy = która postać), z podpisem nad głową.
+# Kolor ubrania (rękawy) każdej postaci.
+const NPC_SLEEVES := {3: Color(0.48, 0.30, 0.58), 4: Color(0.50, 0.50, 0.54), 5: Color(0.95, 0.94, 0.90), 6: Color(0.95, 0.95, 0.98),
+	7: Color(0.16, 0.22, 0.40), 8: Color(0.95, 0.95, 0.95), 9: Color(0.92, 0.55, 0.15), 10: Color(0.50, 0.12, 0.25)}
+
+
 func npc_model(kind: int, with_tag := true) -> Node3D:
+	Vox.textured = false
 	var n := Node3D.new()
 	var skin := Color(0.95, 0.76, 0.6)
 	var legs := Color(0.3, 0.3, 0.38)
@@ -1008,8 +1014,27 @@ func npc_model(kind: int, with_tag := true) -> Node3D:
 			n.add_child(Vox.cube(skin, Vector3(0, 1.42, 0), Vector3(0.48, 0.48, 0.48)))
 			n.add_child(Vox.cube(Color(0.55, 0.32, 0.15), Vector3(0, 1.28, 0.2), Vector3(0.42, 0.22, 0.12)))
 			n.add_child(Vox.cube(Color(0.85, 0.2, 0.2), Vector3(0, 1.72, 0), Vector3(0.52, 0.14, 0.52)))
+	var face_skin: Color = skin.darkened(0.15) if kind == 9 else (skin.darkened(0.08) if kind == 4 else skin)
 	for ex in [-0.1, 0.1]:
-		n.add_child(Vox.cube(Color(0.1, 0.1, 0.1), Vector3(ex, 1.48, 0.245), Vector3(0.08, 0.08, 0.02)))
+		n.add_child(Vox.cube(Color(0.98, 0.98, 0.98), Vector3(ex, 1.48, 0.243), Vector3(0.11, 0.09, 0.02)))
+		n.add_child(Vox.cube(Color(0.1, 0.1, 0.1), Vector3(ex + 0.015, 1.475, 0.25), Vector3(0.06, 0.07, 0.02)))
+	n.add_child(Vox.cube(face_skin.darkened(0.07), Vector3(0, 1.41, 0.255), Vector3(0.06, 0.08, 0.04)))
+	if not kind in [4, 7, 9, 10] and kind > 2:
+		n.add_child(Vox.cube(Color(0.55, 0.25, 0.22), Vector3(0, 1.33, 0.243), Vector3(0.12, 0.03, 0.02)))
+	# ręce w rękawach i dłonie, buty
+	var sleeve: Color = NPC_SLEEVES.get(kind, Color(0.25, 0.55, 0.30))
+	for sx in [-1, 1]:
+		var shoulder_x: float = 0.4 if kind in [3, 7, 9, 10] else 0.37
+		if sx == 1 and kind in [3, 4, 5, 7, 8, 9]:
+			# prawa ręka trzyma rzecz (koszyk, młot, worek...): krótsza, wysunięta do przodu
+			n.add_child(Vox.cube(sleeve, Vector3(shoulder_x, 1.0, 0.06), Vector3(0.17, 0.3, 0.2)))
+			n.add_child(Vox.cube(face_skin, Vector3(shoulder_x, 0.84, 0.1), Vector3(0.15, 0.12, 0.16)))
+		else:
+			n.add_child(Vox.cube(sleeve, Vector3(shoulder_x * sx, 0.93, 0), Vector3(0.17, 0.42, 0.2)))
+			n.add_child(Vox.cube(face_skin, Vector3(shoulder_x * sx, 0.67, 0), Vector3(0.15, 0.13, 0.16)))
+	for lx in [-0.13, 0.13]:
+		n.add_child(Vox.cube(Color(0.30, 0.19, 0.11), Vector3(lx, 0.07, 0.03), Vector3(0.24, 0.14, 0.3)))
+	Vox.textured = true
 	if with_tag:
 		var tag := Label3D.new()
 		tag.text = NPC_NAMES.get(kind, "Stolarz")
@@ -1539,6 +1564,8 @@ func _build_palm(visual: Node3D) -> void:
 # Drobne detale: kępki trawy, kwiaty, grzyby, muszle, rozgwiazdy, kamyki, wyrzucone drewno.
 func _make_decor() -> void:
 	var items := []
+	var dr := RandomNumberGenerator.new()   # osobne losowanie dla nowych drobiazgów (reszta wyspy bez zmian)
+	dr.seed = island * 7919 + 13
 	var flowers := [Color(1.0, 0.85, 0.2), Color(1, 1, 1), Color(1.0, 0.55, 0.75), Color(0.7, 0.5, 1.0), Color(1.0, 0.35, 0.3)]
 	for cell in _land.keys():
 		if _pier_cells.has(cell) or _path.has(cell):
@@ -1594,6 +1621,15 @@ func _make_decor() -> void:
 				items.append(_decor(p + o, Vector3(0.22, 0.14, 0.18), rot, Color(0.62, 0.62, 0.64)))
 			elif r < 0.15:
 				items.append(_decor(p + o, Vector3(0.95, 0.22, 0.24), rot, Color(0.66, 0.56, 0.42)))
+			elif r < 0.21:
+				# muszelki i drobne kamyki rozsypane po plaży
+				for k in dr.randi_range(2, 3):
+					var sc: Color = [Color(1.0, 0.92, 0.85), Color(0.95, 0.75, 0.65), Color(0.85, 0.85, 0.82), Color(0.98, 0.86, 0.60)][dr.randi() % 4]
+					items.append(_decor(p + o + Vector3(dr.randf_range(-0.3, 0.3), 0, dr.randf_range(-0.3, 0.3)), Vector3(0.09, 0.04, 0.07), dr.randf_range(0, TAU), sc))
+			elif r < 0.24 and _near_water_cell(cell):
+				# wodorosty wyrzucone na brzeg
+				items.append(_decor(p + o, Vector3(0.5, 0.03, 0.14), rot, Color(0.22, 0.42, 0.25)))
+				items.append(_decor(p + o + Vector3(0.1, 0, 0.1), Vector3(0.3, 0.03, 0.1), rot + 0.8, Color(0.28, 0.48, 0.24)))
 		else:
 			if r < 0.32:
 				for k in _rng.randi_range(2, 3):
@@ -1606,6 +1642,35 @@ func _make_decor() -> void:
 			elif r < 0.41:
 				items.append(_decor(p + o, Vector3(0.1, 0.16, 0.1), rot, Color(0.95, 0.92, 0.85)))
 				items.append(_decor(p + o + Vector3(0, 0.16, 0), Vector3(0.28, 0.1, 0.28), rot, Color(0.85, 0.2, 0.2)))
+				items.append(_decor(p + o + Vector3(0.05, 0.26, 0.04), Vector3(0.06, 0.02, 0.06), rot, Color(1, 1, 1)))
+			elif r < 0.46:
+				# kamyczki
+				for k in dr.randi_range(2, 4):
+					var sz := dr.randf_range(0.08, 0.18)
+					items.append(_decor(p + o + Vector3(dr.randf_range(-0.25, 0.25), 0, dr.randf_range(-0.25, 0.25)), Vector3(sz, sz * 0.6, sz * 0.8), dr.randf_range(0, TAU), Color(0.60, 0.60, 0.62).lerp(Color(0.72, 0.68, 0.62), dr.randf())))
+			elif r < 0.50:
+				# koniczyna: płaskie listki przy ziemi
+				for k in 4:
+					items.append(_decor(p + o + Vector3(dr.randf_range(-0.2, 0.2), 0, dr.randf_range(-0.2, 0.2)), Vector3(0.12, 0.03, 0.12), dr.randf_range(0, TAU), Color(0.26, 0.52, 0.22)))
+				if dr.randf() < 0.5:
+					items.append(_decor(p + o + Vector3(0, 0.03, 0), Vector3(0.07, 0.06, 0.07), rot, Color(0.98, 0.98, 0.95)))
+			elif r < 0.525:
+				# krzaczek z jagodami
+				items.append(_decor(p + o, Vector3(0.42, 0.3, 0.38), rot, Color(0.24, 0.50, 0.22)))
+				items.append(_decor(p + o + Vector3(0.05, 0.3, 0.0), Vector3(0.28, 0.14, 0.26), rot, Color(0.30, 0.58, 0.26)))
+				for k in 3:
+					items.append(_decor(p + o + Vector3(dr.randf_range(-0.18, 0.18), dr.randf_range(0.12, 0.3), dr.randf_range(-0.16, 0.16)), Vector3(0.06, 0.06, 0.06), rot, Color(0.25, 0.30, 0.85) if island % 2 == 0 else Color(0.9, 0.15, 0.2)))
+			elif r < 0.535:
+				# zwalony pień z mchem
+				items.append(_decor(p + o, Vector3(0.95, 0.24, 0.26), rot, Color(0.52, 0.36, 0.22)))
+				items.append(_decor(p + o + Vector3(0, 0.24, 0), Vector3(0.5, 0.04, 0.22), rot, Color(0.34, 0.56, 0.26)))
+			elif r < 0.55:
+				# kępka grzybków
+				for k in 3:
+					var mp := p + o + Vector3(dr.randf_range(-0.15, 0.15), 0, dr.randf_range(-0.15, 0.15))
+					var hh := dr.randf_range(0.06, 0.12)
+					items.append(_decor(mp, Vector3(0.04, hh, 0.04), rot, Color(0.92, 0.88, 0.78)))
+					items.append(_decor(mp + Vector3(0, hh, 0), Vector3(0.11, 0.05, 0.11), rot, Color(0.62, 0.42, 0.24)))
 	# olbrzymie grzyby: wysoki trzon i szeroki kapelusz (tylko ozdoba)
 	var giants := int(cfg.get("giant_mushrooms", 0))
 	var tries := 0

@@ -17,6 +17,7 @@ uniform float glow_amt = 0.0;  // nocne świecenie (okna, żar, lampy)
 // tekstury detalu: 0 trawa, 1 ziemia, 2 kamień, 3 piasek, 4 drewno, 5 liście, 6 śnieg, 7 cegła
 uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tex_on = 0.0;
+global uniform float edge_amt;
 global uniform float g_clouds;
 global uniform float g_wind;
 global uniform float g_night;
@@ -103,6 +104,13 @@ void fragment() {
 		c *= mix(vec3(1.0), t * 2.0, lay.y);
 	}
 	ao *= mix(0.78, 1.0, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0));
+	// obwódka krawędzi klocka (stała szerokość w pikselach): klocki budynków i postaci są czytelniejsze
+	if (mode == 0) {
+		vec2 f = fract(UV * vec2(3.0, 2.0));
+		vec2 d = min(f, 1.0 - f) / max(fwidth(f), vec2(0.0001));
+		float e = 1.0 - smoothstep(0.6, 1.9, min(d.x, d.y));
+		ao *= mix(1.0, 0.80, e * edge_amt);
+	}
 	// cienie chmur
 	vec2 cp = wpos.xz * 0.045 + vec2(TIME * 0.018, TIME * 0.011);
 	float n = noise(cp) * 0.65 + noise(cp * 2.3) * 0.35;
@@ -128,7 +136,7 @@ static var _globals_done := false
 static func init_globals() -> void:
 	if not _globals_done:
 		_globals_done = true
-		for n in ["g_clouds", "g_wind", "g_night"]:
+		for n in ["g_clouds", "g_wind", "g_night", "edge_amt"]:
 			RenderingServer.global_shader_parameter_add(n, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	apply_quality(high)
 
@@ -137,6 +145,7 @@ static func apply_quality(is_high: bool) -> void:
 	high = is_high
 	RenderingServer.global_shader_parameter_set("g_clouds", 1.0 if high else 0.0)
 	RenderingServer.global_shader_parameter_set("g_wind", 1.0 if high else 0.0)
+	RenderingServer.global_shader_parameter_set("edge_amt", 1.0)
 
 
 static func _shader(transparent: bool) -> Shader:
@@ -174,13 +183,14 @@ static func _set_tex(m: ShaderMaterial) -> void:
 
 
 # Materiał pojedynczego klocka danego koloru (współdzielony).
-static func voxel_mat(color: Color) -> ShaderMaterial:
-	var key := color.to_html()
+static func voxel_mat(color: Color, tex := true) -> ShaderMaterial:
+	var key := color.to_html() + ("" if tex else "p")
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = _shader(color.a < 0.999)
 		m.set_shader_parameter("albedo", color)
-		_set_tex(m)
+		if tex:
+			_set_tex(m)
 		# ciepłe, jasne kolory nocą świecą: okna, żar, lampy, złoto
 		if color.r > 0.94 and color.g > 0.5 and color.b < 0.62 and color.a > 0.99:
 			m.set_shader_parameter("glow_amt", 0.9)

@@ -54,7 +54,11 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 ## Historia wersji
 
 ### 0.23
-- Tekstury klocków: trawa, ziemia (boki klocków z zieloną grzywką), kamień i bruk, piasek, drewno, liście, śnieg i lód, cegła.
+- Tekstury klocków w wysokiej rozdzielczości (512×512): trawa, ziemia (boki klocków z zieloną grzywką), kamień i bruk, piasek, drewno, liście, śnieg i lód, cegła.
+- Delikatna obwódka krawędzi klocków – budynki i postacie są wyraźniejsze.
+- Postacie: twarze z oczami, brwiami, nosem i ustami, włosy, dłonie, buty, pasek, szelki; mieszkańcy dostali ręce i buty.
+- Przy gotowych budynkach stoją beczki, skrzynie, doniczki z kwiatami, worki, drewno na opał i latarenki (nocą świecą).
+- Więcej drobiazgów na wyspach: kamyczki, koniczyna, krzaczki z jagodami, zwalone pnie z mchem, kępki grzybków, muszelki i wodorosty na plażach.
 - Wygładzanie krawędzi (MSAA 4x) w jakości „Ładna”.
 - Ostrzejsze cienie (większa mapa cieni, krótszy zasięg).
 
