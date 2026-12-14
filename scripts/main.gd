@@ -2130,6 +2130,40 @@ func push_out_point(pp: Vector2, body_r: float, ignore: Node3D) -> Vector2:
 	return pp
 
 
+# Przy budowie, gdy w plecaku nie ma potrzebnego surowca: dymek, czego brakuje i skąd to wziąć.
+var _missing_key := ""
+func _tell_missing(key: String, rem: Dictionary) -> void:
+	if key == _missing_key:
+		return
+	_missing_key = key
+	var parts := []
+	for item in rem:
+		if inventory[item] > 0:
+			continue
+		parts.append("%s (%s)" % [ITEM_NAMES[item], where_to_get(item)])
+		if parts.size() == 3:
+			break
+	if not parts.is_empty():
+		hud.show_toast("Brakuje: " + ", ".join(parts) + ".")
+
+
+# Skąd wziąć surowiec: ze skrzynki, ze stacji na tej wyspie, z tej wyspy albo z innej (numer i nazwa).
+func where_to_get(item: String) -> String:
+	if int(_state().chest.get(item, 0)) > 0:
+		return "jest w skrzynce pomocnika"
+	var st := station_for(item)
+	if not st.is_empty():
+		return "zrobisz " + str(st.at)
+	if item == "deski" and _workbench:
+		return "zrobisz przy warsztacie"
+	if cfg.items.has(item):
+		return "zbierzesz na tej wyspie"
+	var src := source_island(item)
+	if src > 0:
+		return "wyspa %d · %s" % [src, Islands.ISLANDS[src].name]
+	return "zbierz go gdzieś po drodze"
+
+
 func _auto_actions(delta: float) -> void:
 	player.working = false
 	_refresh_active_site()   # cel mógł się zmienić (np. po odbudowie łodzi następna jest kuźnia)
@@ -2138,6 +2172,8 @@ func _auto_actions(delta: float) -> void:
 	var dz := absf(player.position.z - site.position.z)
 	var goal := current_goal()
 	var near_site: bool = dx < site.half_ext.x + 1.4 and dz < site.half_ext.y + 1.4
+	if not near_site and not (goal != "" and not sites.has(goal) and _near_small(goal)):
+		_missing_key = ""
 	if near_site and not site.is_complete() and goal != "" and not sites.has(goal) and _warned != "goal_" + goal:
 		_warned = "goal_" + goal
 		hud.show_toast("Najpierw: %s." % SMALL_PROJECTS[goal].name.to_lower())
@@ -2147,6 +2183,8 @@ func _auto_actions(delta: float) -> void:
 			_deliver_cd = DELIVER_INTERVAL
 			var stage_before: int = site.stage
 			var item: String = site.deliver_one(inventory)
+			if item == "":
+				_tell_missing("site_%s_%d" % [goal, site.remaining().size()], site.remaining())
 			if item != "":
 				player.working = true
 				player.work_mode = "throw"
@@ -2164,6 +2202,8 @@ func _auto_actions(delta: float) -> void:
 		if _deliver_cd <= 0.0:
 			_deliver_cd = DELIVER_INTERVAL
 			var res := _small_deliver_one(goal)
+			if res.is_empty():
+				_tell_missing("small_%s_%d" % [goal, small_remaining(goal).size()], small_remaining(goal))
 			if not res.is_empty():
 				player.working = true
 				player.work_mode = "throw"

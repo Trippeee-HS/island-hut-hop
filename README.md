@@ -57,6 +57,7 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 - **Przewijane okno rejsu.** Lista 10 wysp przewija się palcem, a po otwarciu sama ustawia się na wyspie, na której stoisz. Przycisk „Zostań na wyspie” jest zawsze widoczny.
 - **Przewijane okno ulepszeń.** Na niższych ekranach ostatnie ulepszenie nie jest już ucięte, a przycisk „Zamknij” zostaje na dole.
 - Poprawka odporności wczytywania starszych zapisów.
+- **Podpowiedź przy budowie: czego brakuje i skąd to wziąć.** Gdy podchodzisz do budowy bez potrzebnego surowca, pojawia się dymek, np. „Brakuje: Cegły (wyspa 5 · Rzeczne Mokradła), Drewno (zbierzesz na tej wyspie)”. Dla surowców ze stacji podaje miejsce („zrobisz przy cegielni”), a jeśli surowiec leży w skrzynce pomocnika, też to mówi.
 - **Karawana na Złotych Wydmach omija budowle.** Chodzi wyznaczoną trasą: od oazy pod bramę karawanseraju, przed targ i z powrotem, omijając budynki, drzewa i skały.
 
 ### 0.18 – pełna gra: 10 wysp
