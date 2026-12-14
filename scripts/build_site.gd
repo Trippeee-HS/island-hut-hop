@@ -1202,7 +1202,7 @@ func _define_caravanserai() -> void:
 	var court := []
 	for x in range(-3, 4):
 		for z in range(-2, 3):
-			court.append({"pos": Vector3(x, 0.05, z), "color": SAND_B.darkened(0.08) if (x + z) % 2 == 0 else SAND_A})
+			court.append({"pos": Vector3(x, -0.42, z), "color": SAND_B.darkened(0.08) if (x + z) % 2 == 0 else SAND_A})
 	court.append({"pos": Vector3(0, 0.5, 0), "color": Color(0.20, 0.45, 0.70)})       # sadzawka
 	court.append({"pos": Vector3(-2, 0.5, -1), "color": Color(0.30, 0.60, 0.30)})     # palemka
 	court.append({"pos": Vector3(2, 0.5, -1), "color": Color(0.30, 0.60, 0.30)})
@@ -1321,14 +1321,14 @@ func _define_town_hall() -> void:
 # Rynek: bruk, fontanna z marmuru (tryska po ukończeniu), kramy z płóciennymi daszkami.
 func _define_town_square() -> void:
 	project_name = "Rynek z fontanną"
-	half_ext = Vector2(2.0, 2.0)
+	half_ext = Vector2(2.4, 2.4)
 	half_size = 2.0
 	done_text = ["Rynek gotowy!", "Fontanna tryska. Teraz domy mieszkańców."]
 	var paving := []
 	for x in range(-5, 6):
 		for z in range(-5, 6):
 			if Vector2(x, z).length() < 5.6:
-				paving.append({"pos": Vector3(x, 0.05, z), "color": Color(0.62, 0.60, 0.58) if (x + z) % 2 == 0 else Color(0.55, 0.54, 0.52)})
+				paving.append({"pos": Vector3(x, -0.42, z), "color": Color(0.62, 0.60, 0.58) if (x + z) % 2 == 0 else Color(0.55, 0.54, 0.52)})
 	paving.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).length() < Vector2(b.pos.x, b.pos.z).length())
 	var fountain := []
 	for x in range(-2, 3):

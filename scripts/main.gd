@@ -93,7 +93,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.24"
+const GAME_VERSION := "0.25"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -207,15 +207,19 @@ void fragment() {
 	float dist = length(wpos.xz);
 	float near_island = clamp(1.0 - (dist - island_r) / 9.0, 0.0, 1.0);
 	vec3 col = mix(deep, shallow, max(near_island * 0.75, exp(-thick * 0.7)));
-	float ripples = sin(wpos.x * 2.1 + TIME * 1.7) * sin(wpos.z * 1.7 - TIME * 1.3);
+	float ripples = sin(wpos.x * 2.1 + mod(TIME, 628.3) * 1.7) * sin(wpos.z * 1.7 - mod(TIME, 628.3) * 1.3);
 	col += vec3(0.05) * smoothstep(0.6, 1.0, ripples);
-	// odbicie nieba pod kątem (fresnel) i migoczące błyski słońca na falach
+	// lekkie odbicie nieba pod kątem i łagodne błyski słońca na grzbietach fal
+	// (bez losowego szumu, który na telefonach rozsypywał się w paski)
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	col = mix(col, vec3(0.75, 0.88, 1.0), fres * 0.35);
-	vec2 g = floor(wpos.xz * 3.0);
-	float h = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
-	float tw = smoothstep(0.985, 1.0, h) * (0.5 + 0.5 * sin(TIME * 4.0 + h * 50.0));
-	EMISSION = vec3(1.0, 0.97, 0.85) * tw * 1.2 * (1.0 - g_night);
+	col = mix(col, vec3(0.75, 0.88, 1.0), fres * 0.2);
+	float tt = mod(TIME, 628.3);
+	float s1 = sin(wpos.x * 1.3 + tt * 1.1) * sin(wpos.z * 1.1 - tt * 0.9);
+	float s2 = sin((wpos.x - wpos.z) * 0.9 + tt * 1.7);
+	float tw = pow(clamp(s1 * s2, 0.0, 1.0), 10.0);
+	float wd = length(wpos - CAMERA_POSITION_WORLD);
+	tw *= 1.0 - smoothstep(14.0, 30.0, wd);
+	EMISSION = vec3(1.0, 0.97, 0.85) * tw * 0.6 * (1.0 - g_night);
 	float foam = smoothstep(0.55, 0.0, thick) * (0.65 + 0.35 * sin(TIME * 2.5 + dist * 4.0));
 	ALBEDO = mix(col, vec3(1.0), clamp(foam, 0.0, 1.0));
 	ALPHA = mix(0.86, 0.97, foam);
