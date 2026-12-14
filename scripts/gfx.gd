@@ -14,6 +14,9 @@ uniform vec4 albedo : source_color = vec4(1.0);
 uniform bool use_vcol = false;
 uniform int mode = 0;          // 0 obiekt, 1 teren, 2 dekoracja (kołysze się cała od dołu)
 uniform float glow_amt = 0.0;  // nocne świecenie (okna, żar, lampy)
+// tekstury detalu: 0 trawa, 1 ziemia, 2 kamień, 3 piasek, 4 drewno, 5 liście, 6 śnieg, 7 cegła
+uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float tex_on = 0.0;
 global uniform float g_clouds;
 global uniform float g_wind;
 global uniform float g_night;
@@ -25,6 +28,29 @@ float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Który wzór pasuje do koloru klocka (zwraca warstwę i siłę).
+vec2 pick_layer(vec3 q, bool ground) {
+	float mx = max(q.r, max(q.g, q.b));
+	float mn = min(q.r, min(q.g, q.b));
+	float ch = mx - mn;
+	float sat = ch / max(mx, 0.001);
+	if (sat < 0.14 || ch < 0.06) {
+		return mx > 0.82 ? vec2(6.0, 0.7) : vec2(2.0, 0.85);
+	}
+	float h;
+	if (mx == q.r) h = mod((q.g - q.b) / ch, 6.0);
+	else if (mx == q.g) h = (q.b - q.r) / ch + 2.0;
+	else h = (q.r - q.g) / ch + 4.0;
+	h *= 60.0;
+	if (sat > 0.62 && mx > 0.9) return vec2(6.0, 0.25);          // jaskrawe: złoto, postać, kwiaty
+	if (h >= 65.0 && h < 175.0) return ground ? vec2(0.0, 1.0) : vec2(5.0, 0.9);
+	if (h >= 175.0 && h < 265.0) return mx > 0.72 ? vec2(6.0, 0.7) : vec2(2.0, 0.55);
+	if (h >= 36.0 && h < 65.0 && mx > 0.72 && sat < 0.55) return vec2(3.0, 0.9);
+	if (h >= 14.0 && h < 65.0) return ground ? vec2(1.0, 0.9) : vec2(4.0, 0.85);
+	if ((h < 14.0 || h > 330.0) && sat > 0.35) return vec2(7.0, 0.8);
+	return vec2(2.0, 0.35);
 }
 
 void vertex() {
@@ -55,6 +81,27 @@ void fragment() {
 		ao *= mix(0.68, 1.0, clamp((wpos.y + 0.1) / 1.3, 0.0, 1.0));
 	}
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	// tekstura w przestrzeni świata: 1 powtórzenie na metr (jak klocek terenu)
+	if (tex_on > 0.5 && mode != 2 && glow_amt < 0.01) {
+		vec3 an = abs(wn);
+		vec3 p = wpos + (mode == 1 ? vec3(0.5, 0.0, 0.5) : vec3(0.0));
+		bool top = an.y > max(an.x, an.z);
+		vec2 uv = top ? p.xz : (an.x > an.z ? vec2(p.z, -p.y) : vec2(p.x, -p.y));
+		vec2 lay = pick_layer(c, mode == 1);
+		if (mode == 1 && !top && lay.x == 0.0) {
+			// bok klocka trawy: zielona grzywka u góry, niżej ziemia
+			float fy = fract(p.y);
+			float edge = 0.74 + (texture(detail, vec3(uv * vec2(1.0, 0.0) + vec2(0.0, 0.3), 0.0)).g - 0.5) * 0.25;
+			if (fy < edge) {
+				c = vec3(0.55, 0.42, 0.28);
+				lay = vec2(1.0, 0.9);
+			} else {
+				lay = vec2(0.0, 1.0);
+			}
+		}
+		vec3 t = texture(detail, vec3(uv, lay.x)).rgb;
+		c *= mix(vec3(1.0), t * 2.0, lay.y);
+	}
 	ao *= mix(0.78, 1.0, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0));
 	// cienie chmur
 	vec2 cp = wpos.xz * 0.045 + vec2(TIME * 0.018, TIME * 0.011);
@@ -100,6 +147,32 @@ static func _shader(transparent: bool) -> Shader:
 	return _shaders[transparent]
 
 
+# Tekstury detalu (pliki w res://textures) jako jedna tablica warstw.
+const TEX_NAMES := ["grass", "dirt", "stone", "sand", "wood", "leaves", "snow", "brick"]
+static var _tex_array: Texture2DArray
+
+
+static func detail_textures() -> Texture2DArray:
+	if _tex_array == null:
+		var imgs: Array[Image] = []
+		for n in TEX_NAMES:
+			var tex: Texture2D = load("res://textures/%s.png" % n)
+			var img := tex.get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+			img.generate_mipmaps()
+			imgs.append(img)
+		_tex_array = Texture2DArray.new()
+		_tex_array.create_from_images(imgs)
+	return _tex_array
+
+
+static func _set_tex(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("detail", detail_textures())
+	m.set_shader_parameter("tex_on", 1.0)
+
+
 # Materiał pojedynczego klocka danego koloru (współdzielony).
 static func voxel_mat(color: Color) -> ShaderMaterial:
 	var key := color.to_html()
@@ -107,6 +180,7 @@ static func voxel_mat(color: Color) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = _shader(color.a < 0.999)
 		m.set_shader_parameter("albedo", color)
+		_set_tex(m)
 		# ciepłe, jasne kolory nocą świecą: okna, żar, lampy, złoto
 		if color.r > 0.94 and color.g > 0.5 and color.b < 0.62 and color.a > 0.99:
 			m.set_shader_parameter("glow_amt", 0.9)
@@ -122,6 +196,7 @@ static func multimesh_mat(decor: bool) -> ShaderMaterial:
 		m.shader = _shader(false)
 		m.set_shader_parameter("use_vcol", true)
 		m.set_shader_parameter("mode", 2 if decor else 1)
+		_set_tex(m)
 		_mats[key] = m
 	return _mats[key]
 

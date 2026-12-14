@@ -93,7 +93,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.22"
+const GAME_VERSION := "0.23"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -537,6 +537,11 @@ func _make_environment() -> void:
 	sun.rotation_degrees = Vector3(-55, -35, 0)
 	sun.light_energy = 0.95
 	sun.shadow_enabled = true
+	# ostrzejsze cienie: mapa cieni obejmuje tylko to, co widać wokół postaci
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_split_1 = 0.3
+	sun.shadow_blur = 1.2
 	sun.light_color = cfg.get("sun", Color.WHITE)
 	add_child(sun)
 	_sun = sun
@@ -4114,6 +4119,8 @@ func apply_settings() -> void:
 	Gfx.apply_quality(settings.get("gfx", "high") == "high")
 	if _env:
 		_env.glow_enabled = Gfx.high
+	# wygładzanie krawędzi (MSAA 4x) w jakości „ładnej”
+	get_viewport().msaa_3d = Viewport.MSAA_4X if Gfx.high else Viewport.MSAA_DISABLED
 
 
 func save_settings() -> void:
