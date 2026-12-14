@@ -93,7 +93,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.21"
+const GAME_VERSION := "0.22"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -541,7 +541,7 @@ func _make_environment() -> void:
 	add_child(sun)
 	_sun = sun
 	_env = env
-	_tilt = Gfx.make_miniature(we)
+	_tilt = null  # rozmycie tła wyłączone (0.22)
 	# latarka postaci: zapala się o zmroku
 	_lantern = OmniLight3D.new()
 	_lantern.light_color = Color(1.0, 0.78, 0.45)
