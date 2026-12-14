@@ -483,23 +483,34 @@ var _voyage_list: VBoxContainer
 
 
 func _build_voyage() -> void:
-	_voyage_panel = _center_panel(600, 700)
+	_voyage_panel = _center_panel(600, 960)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 16)
 	_voyage_panel.add_child(col)
 	var title := _label(40, "Dokąd płyniemy?")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
+	# lista wysp przewijana palcem; przycisk „Zostań na wyspie” zawsze widoczny pod nią
+	_voyage_scroll = ScrollContainer.new()
+	_voyage_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_voyage_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_voyage_scroll.scroll_deadzone = 14
+	col.add_child(_voyage_scroll)
 	_voyage_list = VBoxContainer.new()
-	_voyage_list.add_theme_constant_override("separation", 14)
-	_voyage_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(_voyage_list)
+	_voyage_list.add_theme_constant_override("separation", 12)
+	_voyage_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_voyage_scroll.add_child(_voyage_list)
 	col.add_child(_button("Zostań na wyspie", func():
 		_voyage_panel.visible = false
 		_sync_modal()))
 
 
+var _voyage_scroll: ScrollContainer
+var _voyage_here: Control
+
+
 func show_voyage(options: Array) -> void:
+	_voyage_here = null
 	for c in _voyage_list.get_children():
 		c.queue_free()
 	for o in options:
@@ -509,7 +520,7 @@ func show_voyage(options: Array) -> void:
 		var b := _button(text, func():
 			_voyage_panel.visible = false
 			_sync_modal()
-			main.sail_to(o.id), 100)
+			main.sail_to(o.id), 86)
 		b.disabled = not o.enabled
 		if o.get("here", false):
 			# wyspa, na której stoisz: zielona ramka i dopisek
@@ -523,8 +534,15 @@ func show_voyage(options: Array) -> void:
 			b.add_theme_stylebox_override("normal", _box(Color(0.95, 0.62, 0.15), 16, 10))
 			b.add_theme_stylebox_override("hover", _box(Color(1.0, 0.70, 0.25), 16, 10))
 		_voyage_list.add_child(b)
+		if o.get("here", false):
+			_voyage_here = b
 	_voyage_panel.visible = true
 	_sync_modal()
+	# przewiń tak, żeby było widać wyspę, na której stoisz
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(_voyage_here):
+		_voyage_scroll.ensure_control_visible(_voyage_here)
 
 
 # ---------- Duży napis po ukończeniu budowli ----------
@@ -940,11 +958,21 @@ func _build_upgrades() -> void:
 	var title := _label(38, "Ulepszenia postaci")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
+	# lista ulepszeń przewijana (na niskich ekranach nie mieści się w całości)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 14
+	col.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 14)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
 	for u in main.UPGRADES:
-		col.add_child(HSeparator.new())
+		list.add_child(HSeparator.new())
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
-		col.add_child(row)
+		list.add_child(row)
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
@@ -961,9 +989,6 @@ func _build_upgrades() -> void:
 		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(btn)
 		_upg_rows[u.id] = {"name": name_l, "effect": effect_l, "cost": cost_l, "button": btn, "row": row}
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(spacer)
 	col.add_child(_button("Zamknij", toggle_upgrades))
 
 
