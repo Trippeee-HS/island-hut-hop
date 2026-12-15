@@ -331,6 +331,7 @@ func show_end_screen(st: Dictionary) -> void:
 		"Zebrane surowce: %d" % st.gathered,
 		"Rejsy łodzią: %d" % st.voyages,
 		"Osiągnięcia: %d / %d" % [st.achievements, st.achievements_total],
+		"Poziom trudności: %d" % main.difficulty,
 	]
 	for l in lines:
 		var lb := _label(28, l)
@@ -341,11 +342,16 @@ func show_end_screen(st: Dictionary) -> void:
 	thanks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	thanks.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
 	col.add_child(thanks)
-	col.add_child(_button("Graj dalej", func():
-		panel.visible = false
-		_end_panel = null
-		_sync_modal()
-		show_toast("Tryb swobodny: pływaj po wyspach, zbieraj i rozwijaj ulepszenia.")))
+	var next_lvl: int = main.difficulty + 1
+	var again := _button("Zagraj ponownie – poziom %d" % next_lvl, func(): main.new_game_plus())
+	again.add_theme_stylebox_override("normal", _box(Color(0.95, 0.62, 0.15), 22, 12))
+	again.add_theme_stylebox_override("hover", _box(Color(1.0, 0.70, 0.25), 22, 12))
+	col.add_child(again)
+	var info := _label(22, "Od wyspy 1: budowy drożej, surowce odrastają\nwolniej. Obecny postęp zostanie zastąpiony.")
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.modulate.a = 0.75
+	col.add_child(info)
+	col.add_child(_button("Wyjdź do menu", func(): main.exit_to_title()))
 	_end_panel = panel
 	panel.visible = true
 	panel.scale = Vector2(0.8, 0.8)
@@ -921,7 +927,7 @@ func _build_title() -> void:
 		_return_to_title = true
 		_show_only(_settings_panel), 80)
 	foot.add_child(settings)
-	var ver := _label(22, "wersja " + main.GAME_VERSION)
+	var ver := _label(22, "wersja " + main.GAME_VERSION + ("  ·  poziom trudności %d" % main.difficulty if main.difficulty > 1 else ""))
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ver.modulate.a = 0.7
 	foot.add_child(ver)

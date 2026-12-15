@@ -93,7 +93,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.25"
+const GAME_VERSION := "0.26"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -301,6 +301,9 @@ var _place_sound_cd := 0.0
 var _shake := 0.0
 var _work_target: Node3D = null
 var in_title := true            # ekran startowy: kamera krąży wokół wyspy, sterowanie wyłączone
+# Poziom trudności: 1 = zwykły; każdy kolejny po ukończeniu gry („Zagraj ponownie”).
+var difficulty := 1
+static var pending_difficulty := 1
 static var skip_title := false  # po "Nowa gra" od razu do gry, bez ekranu startowego
 static var intro_shown := false # animacja „by Trippeee” tylko przy pierwszym uruchomieniu
 var _cam_from := Transform3D()
@@ -320,6 +323,8 @@ func _ready() -> void:
 	apply_settings()
 
 	var data := _read_save()
+	difficulty = maxi(1, int(data.get("difficulty", 1))) if not data.is_empty() else pending_difficulty
+	BuildSite.cost_mult = cost_mult()
 	island = arrive_island if arrive_island > 0 else clampi(int(data.get("island", 1)), 1, Islands.ISLANDS.size())
 	cfg = Islands.get_island(island)
 	_world_island = island
@@ -503,6 +508,8 @@ func _ready() -> void:
 func begin_play(animate := true) -> void:
 	in_title = false
 	hud.hide_title()
+	if difficulty > 1 and island == 1 and _end_stats().gathered == 0:
+		hud.show_banner("Poziom trudności %d" % difficulty, "Budowy kosztują %d%% więcej, surowce odrastają wolniej." % roundi((cost_mult() - 1.0) * 100.0))
 	if animate:
 		_cam_from = camera.global_transform
 		_cam_blend = 0.0
@@ -1406,7 +1413,7 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			node.setup("drewno", 3, visual, 1.1, Color(0.45, 0.30, 0.17), 1.8)
 			node.yield_amount = 4
 			node.slow = 1.6
-			node.respawn_time = 80.0
+			node.respawn_time = 80.0 * respawn_mult()
 			node.canopy = Vector2(5.0, 2.3)
 			node._stump.scale = Vector3(2.0, 1.4, 2.0)
 		"big_rock":
@@ -1422,7 +1429,7 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 				node.hits_per_unit = 2
 			node.yield_amount = 4
 			node.slow = 1.6
-			node.respawn_time = 80.0
+			node.respawn_time = 80.0 * respawn_mult()
 			node._stump.scale = Vector3(2.4, 1.2, 2.2)
 		"clay":
 			# glina: pomarańczowo-brązowy kopiec (łopata)
@@ -3460,9 +3467,32 @@ func small_state(id: String) -> Dictionary:
 
 
 func small_stages(id: String) -> Array:
-	if id == "boat" and cfg.has("boat_stages"):
-		return cfg.boat_stages
-	return SMALL_PROJECTS[id].stages
+	var base: Array = cfg.boat_stages if id == "boat" and cfg.has("boat_stages") else SMALL_PROJECTS[id].stages
+	if difficulty <= 1:
+		return base
+	var key := "%d_%s" % [island, id]
+	if not _scaled_small.has(key):
+		var out := []
+		for st in base:
+			var d: Dictionary = st.duplicate(true)
+			for item in d.cost:
+				d.cost[item] = int(ceil(int(d.cost[item]) * cost_mult()))
+			out.append(d)
+		_scaled_small[key] = out
+	return _scaled_small[key]
+
+
+var _scaled_small := {}
+
+
+# Koszty budów: +50% na każdy poziom trudności (najwyżej ×3).
+func cost_mult() -> float:
+	return minf(1.0 + 0.5 * (difficulty - 1), 3.0)
+
+
+# Odrastanie dużych drzew i skał: +25% czasu na poziom.
+func respawn_mult() -> float:
+	return 1.0 + 0.25 * (difficulty - 1)
 
 
 func small_done(id: String) -> bool:
@@ -4229,7 +4259,7 @@ func save_game() -> void:
 			st.site_delivered = sites["site"].delivered
 	var data := {"version": GAME_VERSION, "save_version": 3, "island": island, "visited": visited,
 		"inventory": inventory, "levels": levels, "islands": island_state,
-		"stats": stats, "achievements": achievements}
+		"stats": stats, "achievements": achievements, "difficulty": difficulty}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
@@ -4327,6 +4357,27 @@ func _load_game(data: Dictionary) -> void:
 
 
 func new_game() -> void:
+	pending_difficulty = 1
+	_restart()
+
+
+# Po ukończeniu gry: od nowa, na wyższym poziomie trudności.
+func new_game_plus() -> void:
+	pending_difficulty = difficulty + 1
+	_restart()
+
+
+# Zapis i powrót do ekranu startowego.
+func exit_to_title() -> void:
+	get_tree().paused = false
+	save_game()
+	arrive_island = 0
+	skip_title = false
+	intro_shown = true
+	get_tree().reload_current_scene()
+
+
+func _restart() -> void:
 	get_tree().paused = false
 	arrive_island = 0
 	skip_title = true

@@ -3,6 +3,9 @@
 # jeden po drugim w miarę dostarczania surowców.
 extends Node3D
 
+# Mnożnik kosztów budów (poziom trudności, ustawia main przed tworzeniem budów).
+static var cost_mult := 1.0
+
 signal stage_completed(index: int)
 signal project_completed
 signal block_placed(pos: Vector3)
@@ -76,6 +79,13 @@ func _ready() -> void:
 		"houses": _define_houses()
 		"royal_palace": _define_royal_palace()
 		_: _define_shack()
+	# wyższy poziom trudności: budowy kosztują więcej
+	if cost_mult > 1.0:
+		for st in stages:
+			var c := {}
+			for item in st.cost:
+				c[item] = int(ceil(int(st.cost[item]) * cost_mult))
+			st.cost = c
 
 
 # ---------- Definicja szałasu ----------
