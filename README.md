@@ -54,6 +54,7 @@ Relaksująca gra budowlana 3D z klocków na Androida. Płyniesz od wyspy do wysp
 ## Historia wersji
 
 ### 0.25
+- Po ukończeniu gry podpowiedź nie obiecuje już dalszego budowania (wszystko jest zbudowane).
 - Woda: usunięty losowy szum błysków, który na telefonach rozsypywał się w białe paski; łagodne błyski na grzbietach fal i słabsze odbicie nieba.
 - Rynek (wyspa 10) i dziedziniec karawanseraju (wyspa 9): bruk równo z ziemią, postać nie wchodzi już w posadzkę ani w fontannę.
 

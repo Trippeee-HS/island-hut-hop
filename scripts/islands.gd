@@ -298,7 +298,7 @@ const ISLANDS := {
 		"items": ["drewno", "kamien", "marmur"],
 		"site_done": ["Pałac ukończony!", "Wyspa Koronna jest twoja!"],
 		"all_done": ["Wyspa Koronna ukończona!", "Wszyscy mieszkańcy przypływają świętować!"],
-		"next_hint": "Koniec podróży! Możesz pływać po wszystkich wyspach i dalej budować.",
+		"next_hint": "Koniec podróży! Wszystko zbudowane – pływaj po wyspach, odwiedzaj mieszkańców i podziwiaj swoje dzieło.",
 	},
 }
 
