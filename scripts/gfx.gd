@@ -12,7 +12,8 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx%s;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform bool use_vcol = false;
-uniform int mode = 0;          // 0 obiekt, 1 teren, 2 dekoracja (kołysze się cała od dołu)
+uniform bool vmul = false;     // modele: kolor wierzchołków × kolor materiału
+uniform int mode = 0;          // 0 obiekt, 1 teren, 2 dekoracja (kołysze się cała od dołu), 3 model drzewa
 uniform float glow_amt = 0.0;  // nocne świecenie (okna, żar, lampy)
 // tekstury detalu: 0 trawa, 1 ziemia, 2 kamień, 3 piasek, 4 drewno, 5 liście, 6 śnieg, 7 cegła
 uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -61,6 +62,9 @@ void vertex() {
 	if (mode == 2) {
 		// trawa, trzcina: górne wierzchołki chodzą na boki
 		sway = clamp(VERTEX.y + 0.5, 0.0, 1.0) * 0.06;
+	} else if (mode == 3) {
+		// drzewo z modelu: im wyżej, tym mocniej się kołysze
+		sway = clamp((VERTEX.y - 1.4) / 3.0, 0.0, 1.0) * 0.08;
 	} else if (mode == 0 && albedo.a > 0.7 && albedo.a < 0.95) {
 		// korony drzew: tym mocniej, im wyżej
 		sway = clamp((w.y - 1.2) / 3.0, 0.0, 1.0) * 0.07;
@@ -75,9 +79,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = use_vcol ? COLOR.rgb : albedo.rgb;
+	vec3 c = use_vcol ? COLOR.rgb * (vmul ? albedo.rgb : vec3(1.0)) : albedo.rgb;
 	float ao = 1.0;
-	if (mode == 0) {
+	if (!use_vcol) {
+		ao *= COLOR.r;   // cieniowanie w zakamarkach zapisane w wierzchołkach klocka
+	}
+	if (mode == 0 || mode == 3) {
 		// ciemniej przy ziemi i na ścianach od spodu
 		ao *= mix(0.68, 1.0, clamp((wpos.y + 0.1) / 1.3, 0.0, 1.0));
 	}
@@ -113,7 +120,7 @@ void fragment() {
 	}
 	ao *= mix(0.78, 1.0, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0));
 	// obwódka krawędzi klocka (stała szerokość w pikselach): klocki budynków i postaci są czytelniejsze
-	if (mode == 0) {
+	if (mode == 0 && edge_amt > 0.0) {
 		vec2 f = fract(UV * vec2(3.0, 2.0));
 		vec2 d = min(f, 1.0 - f) / max(fwidth(f), vec2(0.0001));
 		float e = 1.0 - smoothstep(0.6, 1.9, min(d.x, d.y));
@@ -153,13 +160,13 @@ static func apply_quality(is_high: bool) -> void:
 	high = is_high
 	RenderingServer.global_shader_parameter_set("g_clouds", 1.0 if high else 0.0)
 	RenderingServer.global_shader_parameter_set("g_wind", 1.0 if high else 0.0)
-	RenderingServer.global_shader_parameter_set("edge_amt", 1.0)
+	RenderingServer.global_shader_parameter_set("edge_amt", 0.0)
 
 
 static func _shader(transparent: bool) -> Shader:
 	if not _shaders.has(transparent):
 		var sh := Shader.new()
-		sh.code = VOXEL_SHADER % [", depth_draw_always" if transparent else "", "ALPHA = albedo.a;" if transparent else ""]
+		sh.code = VOXEL_SHADER % [", depth_draw_always" if transparent else "", "ALPHA = albedo.a * (use_vcol ? COLOR.a : 1.0);" if transparent else ""]
 		_shaders[transparent] = sh
 	return _shaders[transparent]
 
@@ -202,6 +209,21 @@ static func voxel_mat(color: Color, tex := true) -> ShaderMaterial:
 		# ciepłe, jasne kolory nocą świecą: okna, żar, lampy, złoto
 		if color.r > 0.94 and color.g > 0.5 and color.b < 0.62 and color.a > 0.99:
 			m.set_shader_parameter("glow_amt", 0.9)
+		_mats[key] = m
+	return _mats[key]
+
+
+# Materiał modelu z Blendera (kolory w wierzchołkach, opcjonalnie przemnożone przez kolor).
+static func model_mat(tint := Color.WHITE, tree := false, transparent := false) -> ShaderMaterial:
+	var key := "model_%s_%s_%s" % [tint.to_html(), tree, transparent]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = _shader(transparent)
+		m.set_shader_parameter("albedo", Color(tint.r, tint.g, tint.b, 1.0))
+		m.set_shader_parameter("use_vcol", true)
+		m.set_shader_parameter("vmul", true)
+		m.set_shader_parameter("mode", 3 if tree else 0)
+		_set_tex(m)
 		_mats[key] = m
 	return _mats[key]
 

@@ -1595,6 +1595,35 @@ func _define_shack() -> void:
 
 # ---------- Logika ----------
 
+# ---------- Miękkie cienie w zakamarkach ----------
+# Każdy postawiony klocek 1x1x1 dostaje siatkę przyciemnioną tam, gdzie styka się z sąsiadami
+# (narożniki, styk ściany z dachem, wnęki okien).
+func _apply_ao() -> void:
+	if not is_inside_tree():
+		return
+	var unit: Mesh = Vox.box_mesh(Vector3.ONE)
+	var ghost := Vox.ghost_mat()
+	var blocks := []
+	var occ := {}
+	for c in get_children():
+		if c is MeshInstance3D and c.material_override != ghost and not c.is_queued_for_deletion():
+			if c.mesh == unit or c.has_meta("ao"):
+				var key := Vector3i(roundi(c.position.x), floori(c.position.y), roundi(c.position.z))
+				occ[key] = true
+				blocks.append([c, key])
+	for b in blocks:
+		var key: Vector3i = b[1]
+		var mask := 0
+		for z in [-1, 0, 1]:
+			for y in [-1, 0, 1]:
+				for x in [-1, 0, 1]:
+					if occ.has(key + Vector3i(x, y, z)):
+						mask |= 1 << ((x + 1) + (y + 1) * 3 + (z + 1) * 9)
+		var mi: MeshInstance3D = b[0]
+		mi.mesh = Vox.block_ao_mesh(mask)
+		mi.set_meta("ao", true)
+
+
 # ---------- Drobiazgi przy gotowym budynku ----------
 # Beczki, skrzynie, doniczki, worki, drewno na opał i latarenki stoją tuż przy ścianach
 # (w pasie, którego postać i tak nie przekracza), nigdy przy wejściu.
@@ -1773,6 +1802,8 @@ func _process(delta: float) -> void:
 		return
 	_queue_cd = clampf(0.16 - _queue.size() * 0.012, 0.06, 0.16)
 	var entry: Array = _queue.pop_front()
+	if _queue.is_empty():
+		get_tree().create_timer(0.5).timeout.connect(_apply_ao)
 	if _queue.is_empty() and _announce:
 		_announce = false
 		var done := create_tween()
@@ -1862,6 +1893,7 @@ func restore(p_stage: int, p_delivered: Dictionary) -> void:
 	else:
 		_update_plot()
 		_dress()
+	_apply_ao()
 	_update_label()
 
 

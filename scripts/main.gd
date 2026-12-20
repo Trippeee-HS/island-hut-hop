@@ -3,6 +3,7 @@
 extends Node3D
 
 const Vox = preload("res://scripts/voxel.gd")
+const Models = preload("res://scripts/models.gd")
 const ResourceNode = preload("res://scripts/resource_node.gd")
 const BuildSite = preload("res://scripts/build_site.gd")
 const Player = preload("res://scripts/player.gd")
@@ -93,7 +94,7 @@ const ACHIEVEMENTS := [
 	{"id": "treasure", "name": "Skrzynia skarbów", "desc": "Wyjmij 300 surowców ze skrzynki pomocnika.", "stat": "chest_taken", "goal": 300},
 ]
 
-const GAME_VERSION := "0.26"
+const GAME_VERSION := "0.27"
 const UPDATE_URL := "https://api.github.com/repos/Trippeee-HS/island-hut-hop/releases/latest"
 var ISLAND_R := 11.0              # promień wyspy (z danych wyspy)
 const DELIVER_INTERVAL := 0.45    # co ile sekund postać wkłada surowiec na budowę
@@ -287,6 +288,7 @@ var _boat_home := Vector3.ZERO
 var _arrow: Node3D
 var _traveling := false
 var _rng := RandomNumberGenerator.new()
+var _mrng := RandomNumberGenerator.new()   # wybór wariantów modeli (nie zmienia układu wyspy)
 var _t := 0.0
 var _action_cd := 0.0
 var _deliver_cd := 0.0
@@ -329,6 +331,7 @@ func _ready() -> void:
 	cfg = Islands.get_island(island)
 	_world_island = island
 	_rng.seed = int(cfg.seed)
+	_mrng.seed = int(cfg.seed) * 31 + 7
 	_pier_dir = cfg.pier_dir
 	ISLAND_R = float(cfg.get("radius", 11.0))
 	_make_environment()
@@ -763,10 +766,13 @@ func _set_boat(stage: int) -> void:
 			c.queue_free()
 		_big_boat_model(model)
 		return
+	if hull_fixed:
+		# naprawiona łódka: model z Blendera (kadłub z deskami, ławka, kotwica)
+		for c in model.get_children():
+			c.queue_free()
+		model.add_child(Models.make_named("boat_hull"))
 	if repaired:
-		model.add_child(Vox.cube(Color(0.45, 0.30, 0.16), Vector3(0, 1.4, 0.3), Vector3(0.14, 2.4, 0.14)))
-		model.add_child(Vox.cube(Color(0.97, 0.95, 0.88), Vector3(0.08, 1.55, -0.25), Vector3(0.04, 1.6, 1.0)))
-		model.add_child(Vox.cube(Color(0.9, 0.25, 0.2), Vector3(0, 2.7, 0.45), Vector3(0.04, 0.2, 0.35)))
+		model.add_child(Models.make_named("boat_rig"))
 	if not hull_fixed:
 		model.add_child(Vox.cube(hull2, Vector3(-0.65, 0.25, -0.7), Vector3(0.2, 0.4, 1.1)))
 		model.rotation.z = 0.22
@@ -1199,8 +1205,7 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 				node.setup("drewno", 4, visual, 0.6, Color(0.62, 0.48, 0.30), 1.3)
 			elif island == 10:
 				# dąb królewski: większy, z gęstą koroną
-				_build_oak(visual)
-				visual.scale = Vector3(1.25, 1.25, 1.25)
+				_build_oak(visual, 1.25)
 				node.setup("drewno", 4, visual, 0.8, Color(0.48, 0.32, 0.18), 1.4)
 			elif island == 8:
 				_build_bent_pine(visual)
@@ -1238,69 +1243,58 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 				_build_oak(visual)
 				node.setup("drewno", 4, visual, 0.7, Color(0.50, 0.33, 0.19), 1.3)
 		"rock":
-			var g1 := Color(0.58, 0.58, 0.60)
-			var g2 := Color(0.48, 0.48, 0.52)
-			visual.add_child(Vox.cube(g1, Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.0)))
-			visual.add_child(Vox.cube(g2, Vector3(0.35, 1.05, 0.1), Vector3(0.7, 0.5, 0.7)))
-			visual.add_child(Vox.cube(g2, Vector3(-0.55, 0.25, 0.35), Vector3(0.5, 0.5, 0.5)))
+			visual.add_child(Models.make("rock", _mrng, Color(0.70, 0.70, 0.73)))
 			if island == 9:
 				# piaskowiec: warstwowe, ciepło-żółte bloki
 				for c in visual.get_children():
 					c.queue_free()
-				for k in 3:
-					visual.add_child(Vox.cube(Color(0.92, 0.74, 0.48) if k % 2 == 0 else Color(0.84, 0.64, 0.40), Vector3(0.08 * k, 0.25 + k * 0.42, 0), Vector3(1.3 - k * 0.25, 0.42, 1.1 - k * 0.2)))
+				visual.add_child(Models.make("layered", _mrng, Color(1.0, 0.82, 0.56)))
 				node.setup("piaskowiec", 4, visual, 0.8, Color(0.84, 0.66, 0.42), 1.9)
 			elif island == 8:
 				# łupek: płaskie, ciemnoniebieskie warstwy
 				for c in visual.get_children():
 					c.queue_free()
-				for k in 4:
-					visual.add_child(Vox.cube(Color(0.36, 0.40, 0.48) if k % 2 == 0 else Color(0.30, 0.34, 0.42), Vector3(0.1 * (k % 2), 0.15 + k * 0.28, 0.05 * k), Vector3(1.3 - k * 0.2, 0.26, 1.1 - k * 0.15)))
+				visual.add_child(Models.make("layered", _mrng, Color(0.44, 0.49, 0.60)))
 				node.setup("lupek", 4, visual, 0.8, Color(0.32, 0.36, 0.44), 1.9)
 			elif island == 7:
 				# granit: różowawy, nakrapiany, z czapą śniegu
 				for c in visual.get_children():
 					c.queue_free()
-				visual.add_child(Vox.cube(Color(0.68, 0.58, 0.58), Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.0)))
-				visual.add_child(Vox.cube(Color(0.60, 0.52, 0.54), Vector3(0.35, 1.05, 0.1), Vector3(0.7, 0.5, 0.7)))
-				visual.add_child(Vox.cube(Color(0.20, 0.18, 0.20), Vector3(0.61, 0.5, 0.2), Vector3(0.1, 0.12, 0.1)))
-				visual.add_child(Vox.cube(Color(0.95, 0.95, 0.95), Vector3(-0.3, 0.7, 0.51), Vector3(0.12, 0.1, 0.1)))
-				visual.add_child(Vox.cube(Color(0.96, 0.98, 1.0), Vector3(0.35, 1.34, 0.1), Vector3(0.74, 0.1, 0.74)))
+				visual.add_child(Models.make("granite", _mrng))
 				node.setup("granit", 4, visual, 0.8, Color(0.60, 0.52, 0.54), 1.9)
 				node.hits_per_unit = 2   # twardy: 2 uderzenia na sztukę
 			else:
 				node.setup("kamien", 4, visual, 0.8, Color(0.5, 0.5, 0.53), 1.9)
 		"bush":
-			var b1 := Color(0.22, 0.52, 0.22)
-			visual.add_child(Vox.cube(b1, Vector3(0, 0.4, 0), Vector3(1.1, 0.8, 1.1)))
-			visual.add_child(Vox.cube(b1.lightened(0.15), Vector3(0.1, 0.95, -0.1), Vector3(0.7, 0.5, 0.7)))
+			var bush := Models.make("bush", _mrng)
+			bush.rotation.y = 0.0
+			visual.add_child(bush)
 			for berry in [Vector3(0.45, 0.6, 0.45), Vector3(-0.4, 0.75, 0.3), Vector3(0.2, 1.15, 0.2)]:
 				visual.add_child(Vox.cube(Color(0.85, 0.2, 0.25), berry, Vector3(0.18, 0.18, 0.18)))
 			if island == 7:
-				visual.add_child(Vox.cube(Color(0.96, 0.98, 1.0), Vector3(0.1, 1.24, -0.1), Vector3(0.6, 0.1, 0.6)))   # śnieg
+				visual.add_child(Vox.cube(Color(0.96, 0.98, 1.0), Vector3(0.12, 1.14, -0.08), Vector3(0.5, 0.08, 0.5)))   # śnieg
 			node.setup("liscie", 3, visual, 0.7, Color(0.35, 0.28, 0.16), 1.7)
 		"ore":
 			# złoże rudy żelaza: skała z rdzawymi żyłami (kilof)
-			visual.add_child(Vox.cube(Color(0.50, 0.48, 0.47), Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 1.1)))
-			visual.add_child(Vox.cube(Color(0.44, 0.42, 0.42), Vector3(-0.2, 1.15, 0.1), Vector3(0.7, 0.4, 0.7)))
+			visual.add_child(Models.make_named("rock_0", Color(0.62, 0.58, 0.56)))
 			for d in [Vector3(0.61, 0.5, 0.1), Vector3(-0.3, 0.7, 0.56), Vector3(0.2, 0.3, 0.56), Vector3(0.0, 1.36, 0.0)]:
 				visual.add_child(Vox.cube(Color(0.72, 0.40, 0.24), d, Vector3(0.24, 0.2, 0.24)))
 			node.setup("ruda", 4, visual, 0.8, Color(0.45, 0.42, 0.40), 1.9)
 		"coal":
 			# złoże węgla: niska ciemna skała z czarnymi grudami (kilof)
-			visual.add_child(Vox.cube(Color(0.40, 0.40, 0.42), Vector3(0, 0.4, 0), Vector3(1.2, 0.8, 1.0)))
+			visual.add_child(Models.make_named("rock_1", Color(0.50, 0.50, 0.53)))
 			for d in [Vector3(0.3, 0.85, 0.2), Vector3(-0.35, 0.6, 0.5), Vector3(0.5, 0.5, -0.3), Vector3(-0.2, 0.9, -0.2)]:
 				visual.add_child(Vox.cube(Color(0.10, 0.10, 0.12), d, Vector3(0.3, 0.26, 0.3)))
 			node.setup("wegiel", 4, visual, 0.8, Color(0.30, 0.30, 0.32), 1.7)
 		"gold":
 			# żyła złota: skała piaskowca z błyszczącymi grudkami (kilof)
-			visual.add_child(Vox.cube(Color(0.80, 0.64, 0.42), Vector3(0, 0.45, 0), Vector3(1.2, 0.9, 1.0)))
+			visual.add_child(Models.make_named("rock_2", Color(0.94, 0.76, 0.50)))
 			for d in [Vector3(0.61, 0.5, 0.1), Vector3(-0.2, 0.92, 0.2), Vector3(0.2, 0.3, 0.51), Vector3(-0.45, 0.4, -0.3)]:
 				visual.add_child(Vox.cube(Color(1.0, 0.84, 0.25), d, Vector3(0.2, 0.18, 0.2)))
 			node.setup("zloto", 3, visual, 0.8, Color(0.75, 0.60, 0.40), 1.8)
 		"gem":
 			# klejnoty: ciemna skała z wystającymi, kolorowymi kryształami (kilof, 2 uderzenia, rzadkie)
-			visual.add_child(Vox.cube(Color(0.40, 0.36, 0.38), Vector3(0, 0.4, 0), Vector3(1.1, 0.8, 1.0)))
+			visual.add_child(Models.make_named("rock_3", Color(0.47, 0.42, 0.45)))
 			var gcols := [Color(0.30, 0.80, 0.95), Color(0.85, 0.20, 0.40), Color(0.40, 0.90, 0.50)]
 			for k in 4:
 				var g := Vox.cube(gcols[k % 3], Vector3(_rng.randf_range(-0.35, 0.35), 0.9 + k * 0.05, _rng.randf_range(-0.3, 0.3)), Vector3(0.18, 0.5, 0.18))
@@ -1310,8 +1304,7 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 			node.hits_per_unit = 2
 		"marble":
 			# marmur: białe bloki z szarymi żyłkami (kilof, 2 uderzenia)
-			visual.add_child(Vox.cube(Color(0.95, 0.94, 0.92), Vector3(0, 0.5, 0), Vector3(1.2, 1.0, 1.1)))
-			visual.add_child(Vox.cube(Color(0.88, 0.87, 0.86), Vector3(0.25, 1.15, -0.1), Vector3(0.7, 0.5, 0.7)))
+			visual.add_child(Models.make_named("rock_1", Color(1.0, 1.0, 0.98)))
 			for d in [Vector3(0.61, 0.6, 0.0), Vector3(-0.1, 0.4, 0.56), Vector3(0.3, 0.8, 0.56)]:
 				visual.add_child(Vox.cube(Color(0.60, 0.60, 0.64), d, Vector3(0.06, 0.5, 0.06)))
 			node.setup("marmur", 4, visual, 0.8, Color(0.85, 0.84, 0.82), 2.0)
@@ -1467,109 +1460,50 @@ func _spawn_resource(kind: String, pos: Vector3) -> void:
 	resources.append(node)
 
 
-func _build_oak(visual: Node3D) -> void:
-	var trunk := Color(0.50, 0.33, 0.19)
-	for y in 3:
-		visual.add_child(Vox.cube(trunk, Vector3(0, 0.5 + y, 0), Vector3(0.6, 1, 0.6)))
-	var leaf := Color(0.28, 0.60, 0.25, 0.8)
-	var leaf2 := Color(0.33, 0.68, 0.28, 0.8)
-	for off in [Vector3(0, 3.3, 0), Vector3(0.9, 3.0, 0), Vector3(-0.9, 3.0, 0), Vector3(0, 3.0, 0.9), Vector3(0, 3.0, -0.9), Vector3(0, 4.1, 0)]:
-		visual.add_child(Vox.cube(leaf if off.y > 3.2 else leaf2, off, Vector3(1.1, 0.9, 1.1)))
+# Drzewa to modele z Blendera (res://models, kilka wariantów każdego gatunku).
+func _tree_model(visual: Node3D, kind: String, sc := 1.0) -> void:
+	var mi := Models.make(kind, _mrng, Color.WHITE, true)
+	var k := sc * _mrng.randf_range(0.92, 1.08)
+	mi.scale = Vector3(k, k, k)
+	visual.add_child(mi)
 
 
-# Wielki dąb: gruby pień 2x2, szeroka korona.
+func _build_oak(visual: Node3D, sc := 1.0) -> void:
+	_tree_model(visual, "oak", sc)
+
+
+# Wielki dąb: ten sam model, większy.
 func _build_big_oak(visual: Node3D) -> void:
-	var trunk := Color(0.45, 0.30, 0.17)
-	var trunk2 := Color(0.40, 0.26, 0.15)
-	for y in 4:
-		visual.add_child(Vox.cube(trunk if y % 2 == 0 else trunk2, Vector3(0, 0.5 + y, 0), Vector3(1.1, 1.0, 1.1)))
-	for r in [Vector3(0.7, 0.2, 0), Vector3(-0.7, 0.2, 0.1), Vector3(0, 0.2, 0.7)]:
-		visual.add_child(Vox.cube(trunk2, r, Vector3(0.5, 0.4, 0.5)))   # korzenie
-	var leaf := Color(0.22, 0.52, 0.22, 0.82)
-	var leaf2 := Color(0.28, 0.60, 0.26, 0.82)
-	for off in [Vector3(0, 4.6, 0), Vector3(1.3, 4.3, 0.2), Vector3(-1.3, 4.3, -0.2), Vector3(0.2, 4.3, 1.3),
-			Vector3(-0.2, 4.3, -1.3), Vector3(0.8, 5.4, 0.6), Vector3(-0.7, 5.5, -0.5), Vector3(0, 6.1, 0)]:
-		visual.add_child(Vox.cube(leaf if off.y > 5.0 else leaf2, off, Vector3(1.6, 1.3, 1.6)))
+	_tree_model(visual, "oak", 1.45)
 
 
-# Omszały dąb (wyspa 3): ciemniejsza korona z jaśniejszymi plamami mchu.
+# Omszały dąb (wyspa 3): ciemniejsza korona, mech na pniu.
 func _build_mossy_oak(visual: Node3D) -> void:
-	for y in 3:
-		visual.add_child(Vox.cube(Color(0.40, 0.28, 0.16), Vector3(0, 0.5 + y, 0), Vector3(0.65, 1, 0.65)))
-	visual.add_child(Vox.cube(Color(0.42, 0.58, 0.30), Vector3(0.2, 0.4, 0.34), Vector3(0.4, 0.5, 0.04)))
-	var leaf := Color(0.20, 0.44, 0.22, 0.82)
-	var leaf2 := Color(0.26, 0.52, 0.26, 0.82)
-	for off in [Vector3(0, 3.4, 0), Vector3(0.9, 3.1, 0.1), Vector3(-0.9, 3.1, -0.1), Vector3(0.1, 3.1, 0.9), Vector3(0, 4.2, 0)]:
-		visual.add_child(Vox.cube(leaf if off.y > 3.3 else leaf2, off, Vector3(1.2, 0.95, 1.2)))
+	_tree_model(visual, "mossy_oak")
 
 
-# Sosna wygięta przez wiatr (wyspa 8): pochylony pień i korona zepchnięta w jedną stronę.
+# Sosna wygięta przez wiatr (wyspa 8).
 func _build_bent_pine(visual: Node3D) -> void:
-	var bark := Color(0.46, 0.32, 0.20)
-	for i in 4:
-		visual.add_child(Vox.cube(bark, Vector3(0.18 * i, 0.45 + i * 0.75, 0), Vector3(0.42, 0.8, 0.42)))
-	var g1 := Color(0.22, 0.46, 0.28, 0.85)
-	var g2 := Color(0.26, 0.52, 0.30, 0.85)
-	visual.add_child(Vox.cube(g1, Vector3(0.9, 3.2, 0), Vector3(2.4, 0.7, 1.5)))
-	visual.add_child(Vox.cube(g2, Vector3(1.3, 3.7, 0.1), Vector3(1.6, 0.5, 1.1)))
-	visual.add_child(Vox.cube(g2, Vector3(0.2, 2.8, -0.1), Vector3(1.0, 0.4, 1.0)))
+	_tree_model(visual, "bent_pine")
 
 
-# Wierzba płacząca (wyspa 5): krępy pień, szeroka korona i zwisające gałązki.
+# Wierzba płacząca (wyspa 5).
 func _build_willow(visual: Node3D) -> void:
-	var bark := Color(0.42, 0.34, 0.22)
-	for y in 2:
-		visual.add_child(Vox.cube(bark, Vector3(0, 0.5 + y, 0), Vector3(0.7, 1, 0.7)))
-	visual.add_child(Vox.cube(bark, Vector3(0.35, 2.3, 0.1), Vector3(0.4, 0.6, 0.4)))
-	var leaf := Color(0.50, 0.68, 0.32, 0.82)
-	var leaf2 := Color(0.44, 0.62, 0.28, 0.82)
-	visual.add_child(Vox.cube(leaf, Vector3(0, 2.9, 0), Vector3(2.4, 0.7, 2.4)))
-	visual.add_child(Vox.cube(leaf2, Vector3(0, 3.4, 0), Vector3(1.4, 0.5, 1.4)))
-	for a in 8:
-		var ang := a * TAU / 8.0
-		var o := Vector3(cos(ang) * 1.05, 0, sin(ang) * 1.05)
-		var h := 1.2 + (a % 3) * 0.25
-		visual.add_child(Vox.cube(leaf2 if a % 2 == 0 else leaf, o + Vector3(0, 2.6 - h / 2.0, 0), Vector3(0.35, h, 0.35)))
+	_tree_model(visual, "willow")
 
 
-# Brzoza (wyspa 2): biały pień w czarne kreski, jasna korona.
+# Brzoza (wyspa 2).
 func _build_birch(visual: Node3D) -> void:
-	for y in 4:
-		visual.add_child(Vox.cube(Color(0.93, 0.92, 0.88), Vector3(0, 0.5 + y, 0), Vector3(0.45, 1, 0.45)))
-		visual.add_child(Vox.cube(Color(0.15, 0.15, 0.15), Vector3(0, 0.75 + y, 0.23), Vector3(0.2, 0.08, 0.02)))
-	var leaf := Color(0.55, 0.80, 0.35, 0.8)
-	var leaf2 := Color(0.48, 0.74, 0.30, 0.8)
-	for off in [Vector3(0, 4.0, 0), Vector3(0.7, 3.5, 0.2), Vector3(-0.6, 3.6, -0.2), Vector3(0.1, 3.4, 0.7), Vector3(-0.1, 4.7, 0)]:
-		visual.add_child(Vox.cube(leaf if off.y > 3.8 else leaf2, off, Vector3(0.95, 0.85, 0.95)))
+	_tree_model(visual, "birch")
 
 
-# Świerk (wyspa 2): ciemnozielony stożek z warstw.
+# Świerk; na mroźnej wyspie ze śniegiem na gałęziach.
 func _build_spruce(visual: Node3D, snowy := false) -> void:
-	visual.add_child(Vox.cube(Color(0.42, 0.28, 0.16), Vector3(0, 0.6, 0), Vector3(0.45, 1.2, 0.45)))
-	var g1 := Color(0.16, 0.42, 0.24, 0.85)
-	var g2 := Color(0.20, 0.48, 0.28, 0.85)
-	for i in 4:
-		var w := 2.0 - i * 0.45
-		visual.add_child(Vox.cube(g1 if i % 2 == 0 else g2, Vector3(0, 1.4 + i * 0.85, 0), Vector3(w, 0.8, w)))
-		if snowy:
-			# śnieg na gałęziach
-			visual.add_child(Vox.cube(Color(0.96, 0.98, 1.0), Vector3(0, 1.4 + i * 0.85 + 0.42, 0), Vector3(w * 0.85, 0.12, w * 0.85)))
-	visual.add_child(Vox.cube(Color(0.96, 0.98, 1.0) if snowy else g2, Vector3(0, 4.9, 0), Vector3(0.35, 0.5, 0.35)))
+	_tree_model(visual, "spruce_snow" if snowy else "spruce")
 
 
 func _build_palm(visual: Node3D) -> void:
-	var trunk := Color(0.66, 0.52, 0.33)
-	var trunk2 := Color(0.58, 0.45, 0.28)
-	for i in 5:
-		visual.add_child(Vox.cube(trunk if i % 2 == 0 else trunk2, Vector3(0.09 * i * i * 0.5, 0.4 + 0.8 * i, 0), Vector3(0.42, 0.8, 0.42)))
-	var top := Vector3(0.72, 4.0, 0)
-	var frond := Color(0.30, 0.66, 0.26, 0.82)
-	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
-		visual.add_child(Vox.cube(frond, top + d * 0.75 + Vector3(0, 0.05, 0), Vector3(0.5, 0.18, 0.5) + d.abs() * 0.7))
-		visual.add_child(Vox.cube(frond, top + d * 1.45 - Vector3(0, 0.3, 0), Vector3(0.4, 0.18, 0.4) + d.abs() * 0.3))
-	visual.add_child(Vox.cube(frond, top + Vector3(0, 0.25, 0), Vector3(0.7, 0.3, 0.7)))
-	for c in [Vector3(0.22, -0.3, 0.18), Vector3(-0.2, -0.32, -0.1)]:
-		visual.add_child(Vox.cube(Color(0.40, 0.27, 0.14), top + c, Vector3(0.24, 0.24, 0.24)))
+	_tree_model(visual, "palm")
 
 
 # Drobne detale: kępki trawy, kwiaty, grzyby, muszle, rozgwiazdy, kamyki, wyrzucone drewno.
